@@ -13,11 +13,12 @@ final class DiscoverCache {
         var personalized: [Playlist] = []
         var qqTopLists: [QQTopInfo] = []
         var kugouTopLists: [KugouTopInfo] = []
+        var sodaTopLists: [SodaTopInfo] = []
         var savedAt: Date = .distantPast
 
         var isEmpty: Bool {
             dailySongs.isEmpty && topLists.isEmpty && personalized.isEmpty
-                && qqTopLists.isEmpty && kugouTopLists.isEmpty
+                && qqTopLists.isEmpty && kugouTopLists.isEmpty && sodaTopLists.isEmpty
         }
     }
 

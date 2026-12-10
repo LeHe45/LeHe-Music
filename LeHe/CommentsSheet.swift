@@ -57,6 +57,9 @@ struct CommentsSheet: View {
                         kugouCommentList
                     } else if song.source == .qq {
                         qqCommentList
+                    } else if song.source == .soda {
+                        // 汽水评论接口未接入（SEO 详情虽带首页评论，但无分页的独立评论接口），先明示暂不支持。
+                        EmptyStateView(icon: "bubble.left", text: "汽水音乐评论暂不支持")
                     } else if let page {
                         if page.hot.isEmpty && page.comments.isEmpty {
                             EmptyStateView(icon: "bubble.left", text: "暂无评论")
@@ -141,6 +144,10 @@ struct CommentsSheet: View {
                     kugouComments.append(contentsOf: result.comments)
                 }
                 kugouTotal = result.total
+                loading = false
+                return
+            } else if song.source == .soda {
+                // 汽水评论接口未接入，不发请求（避免误走网易云接口查一个不存在的 ID）。
                 loading = false
                 return
             } else if song.source == .qq {

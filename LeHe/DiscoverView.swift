@@ -6,6 +6,7 @@ private enum DiscoverRoute: Hashable {
     case playlist(Playlist)
     case qqTopList(QQTopInfo)
     case kugouTopList(KugouTopInfo)
+    case sodaTopList(SodaTopInfo)
     case dailySongs([Song])
 }
 
@@ -28,7 +29,7 @@ struct DiscoverView: View {
     /// 主页板块顺序（每日推荐 / 排行榜 / 歌单广场，可自定义）
     @State private var homeOrder = SectionOrderStore.load(SectionOrderStore.homeKey, defaults: SectionOrderStore.homeDefaults)
 
-    /// 三个平台都保留每日推荐、排行榜和歌单板块，QQ 歌单板块展示官网推荐的热门歌单。
+    /// 四个平台都保留每日推荐、排行榜板块；歌单板块只在有数据时展示（汽水暂无歌单接口）。
     private var availableSections: [String] { SectionOrderStore.homeDefaults }
     /// 首页数据源：记住上次选择，下次打开仍保持该平台（默认网易云）
     @AppStorage("beans.homeSource") private var homeSourceRaw = SearchProvider.netease.rawValue
@@ -77,6 +78,7 @@ struct DiscoverView: View {
 
     @State private var qqTopLists: [QQTopInfo] = []
     @State private var kugouTopLists: [KugouTopInfo] = []
+    @State private var sodaTopLists: [SodaTopInfo] = []
     /// 排行榜展开状态：收起显示前 3，展开显示前 10
     @State private var ranksExpanded = false
     /// 歌单广场展开状态：收起显示前 6，展开显示全部
@@ -242,6 +244,10 @@ struct DiscoverView: View {
             KugouTopListDetailView(topList: info)
                 .environmentObject(player)
                 .environmentObject(auth)
+        case .sodaTopList(let info):
+            SodaTopListDetailView(topList: info)
+                .environmentObject(player)
+                .environmentObject(auth)
         case .dailySongs(let songs):
             DailySongsSheet(songs: songs)
                 .environmentObject(player)
@@ -337,7 +343,7 @@ struct DiscoverView: View {
         .frame(minHeight: homeGreetingHeight > 0 ? homeGreetingHeight : nil, alignment: .top)
     }
 
-    /// 平台选择（网易云 / QQ音乐 / 酷狗音乐，样式与搜索页一致）
+    /// 平台选择（网易云 / QQ音乐 / 酷狗音乐 / 汽水音乐，样式与搜索页一致）
     private var providerPicker: some View {
         HStack(spacing: 4) {
             ForEach(homeProviders) { p in
@@ -440,6 +446,7 @@ struct DiscoverView: View {
         case .netease: return neteaseTopLists.count
         case .qq: return qqTopLists.count
         case .kugou: return kugouTopLists.count
+        case .soda: return sodaTopLists.count
         }
     }
 
@@ -453,6 +460,7 @@ struct DiscoverView: View {
         case .netease: return !topLists.isEmpty
         case .qq: return !qqTopLists.isEmpty
         case .kugou: return !kugouTopLists.isEmpty
+        case .soda: return !sodaTopLists.isEmpty
         }
     }
 
@@ -512,12 +520,20 @@ struct DiscoverView: View {
                                 openRoute(DiscoverRoute.qqTopList(info))
                             }
                         }
-                    } else {
+                    } else if source == .kugou {
                         ForEach(Array(kugouTopLists.prefix(min(visibleRankCount, 10)).enumerated()), id: \.element.id) { index, info in
                             nativeRankCard(index: index, name: beansChartName(info.name), subtitle: beansChartSubtitle(info.updateFrequency), coverURL: info.coverURL) {
                                 openRoute(DiscoverRoute.kugouTopList(info))
                             }
                         }
+                    } else if source == .soda {
+                        ForEach(Array(sodaTopLists.prefix(min(visibleRankCount, 10)).enumerated()), id: \.element.id) { index, info in
+                            nativeRankCard(index: index, name: beansChartName(info.name), subtitle: beansChartSubtitle(info.updateFrequency), coverURL: info.coverURL) {
+                                openRoute(DiscoverRoute.sodaTopList(info))
+                            }
+                        }
+                    } else {
+                        EmptyView()
                     }
                 }
                 .padding(.vertical, 2)
@@ -587,6 +603,14 @@ struct DiscoverView: View {
                 rankRow(index: index, name: beansChartName(info.name), subtitle: beansChartSubtitle(info.updateFrequency), coverURL: info.coverURL) {
                     BeansHaptics.tap()
                     openRoute(DiscoverRoute.kugouTopList(info))
+                }
+                Divider().overlay(Color.beansComment.opacity(0.12))
+            }
+        } else if source == .soda {
+            ForEach(Array(sodaTopLists.prefix(displayedRankCount).enumerated()), id: \.element.id) { index, info in
+                rankRow(index: index, name: beansChartName(info.name), subtitle: beansChartSubtitle(info.updateFrequency), coverURL: info.coverURL) {
+                    BeansHaptics.tap()
+                    openRoute(DiscoverRoute.sodaTopList(info))
                 }
                 Divider().overlay(Color.beansComment.opacity(0.12))
             }
@@ -1107,6 +1131,7 @@ struct DiscoverView: View {
         case .netease: return "推荐歌单"
         case .qq: return "QQ音乐热门歌单"
         case .kugou: return "歌单广场"
+        case .soda: return "热门歌单"
         }
     }
 
@@ -1115,6 +1140,7 @@ struct DiscoverView: View {
         case .netease: return "推荐歌单暂时没有内容"
         case .qq: return "QQ音乐热门歌单暂未加载成功\n下拉刷新可重新获取"
         case .kugou: return "歌单广场暂时没有内容"
+        case .soda: return "热门歌单暂时没有内容"
         }
     }
 
@@ -1312,6 +1338,13 @@ struct DiscoverView: View {
             snapshot.dailySongs = daily
             snapshot.kugouTopLists = top
             snapshot.personalized = pp
+        case .soda:
+            // 汽水无热门歌单接口：每日推荐用热歌榜歌曲，歌单广场留空（板块自动隐藏）。
+            async let songs = SodaMusicAPI.shared.hotSongs(limit: 30)
+            async let ranks = SodaMusicAPI.shared.topLists()
+            let (daily, top) = try await (songs, ranks)
+            snapshot.dailySongs = daily
+            snapshot.sodaTopLists = top
         }
         return snapshot
     }
@@ -1330,11 +1363,12 @@ struct DiscoverView: View {
         personalized = snapshot.personalized
         qqTopLists = snapshot.qqTopLists
         kugouTopLists = snapshot.kugouTopLists
+        sodaTopLists = snapshot.sodaTopLists
     }
 
     private var hasAnyData: Bool {
         !dailySongs.isEmpty || !topLists.isEmpty || !personalized.isEmpty
-            || !qqTopLists.isEmpty || !kugouTopLists.isEmpty
+            || !qqTopLists.isEmpty || !kugouTopLists.isEmpty || !sodaTopLists.isEmpty
     }
 }
 
@@ -1896,6 +1930,151 @@ struct KugouTopListDetailView: View {
     }
 }
 
+/// 汽水音乐榜单详情（仿照 KugouTopListDetailView；榜单接口直接返回曲目，无需逐首查详情）。
+struct SodaTopListDetailView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var theme: ThemeStore
+    @Environment(\.dismiss) private var dismiss
+
+    let topList: SodaTopInfo
+    @State private var tracks: [Song] = []
+    @State private var loading = true
+    @State private var errorMessage: String?
+    @State private var searchText = ""
+
+    init(topList: SodaTopInfo) {
+        self.topList = topList
+    }
+
+    var body: some View {
+        let _ = theme.accent
+        ZStack {
+                GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
+                Group {
+                if loading {
+                    LoadingStateView()
+                } else if let errorMessage {
+                    ErrorStateView(message: errorMessage) {
+                        Task { await load() }
+                    }
+                } else if tracks.isEmpty {
+                    EmptyStateView(icon: "music.note.list", text: beansLocalized("该排行榜暂无歌曲", "This chart has no songs yet"))
+                } else {
+                    List {
+                        header
+                        Section {
+                            HStack(spacing: 12) {
+                                GlassButton(title: "播放全部", systemName: "play.fill", prominent: true) {
+                                    guard !filteredTracks.isEmpty else { return }
+                                    BeansHaptics.tap()
+                                    player.play(songs: filteredTracks, startAt: 0)
+                                }
+                                GlassButton(title: "随机播放", systemName: "shuffle") {
+                                    guard !filteredTracks.isEmpty else { return }
+                                    BeansHaptics.tap()
+                                    player.play(songs: filteredTracks, startAt: Int.random(in: 0..<filteredTracks.count))
+                                }
+                            }
+                            .listRowBackground(Color.clear)
+                            .padding(.vertical, 8)
+                        }
+                        Section {
+                            ForEach(Array(filteredTracks.enumerated()), id: \.element.identityKey) { index, song in
+                                SongCell(song: song, glassRow: true) {
+                                    player.play(songs: filteredTracks, startAt: index)
+                                }
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .tightSongRowInsets()
+                            }
+                        }
+                    }
+                    .beansScrollContentBackgroundHidden()
+                    .listStyle(.plain)
+                }
+            }
+            }
+            .navigationTitle(beansChartName(topList.name))
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
+        .task { await load() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            CoverImage(url: topList.coverURL, size: 88, cornerRadius: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(beansChartName(topList.name))
+                    .font(BeansFont.appFont(18, .bold))
+                    .foregroundStyle(Color.beansLabel)
+                    .lineLimit(2)
+                if !topList.updateFrequency.isEmpty {
+                    Text(beansChartSubtitle(topList.updateFrequency))
+                        .font(BeansFont.appFont(12))
+                        .foregroundStyle(Color.beansComment)
+                }
+                Text(beansSongCountText(tracks.count))
+                    .font(BeansFont.appFont(12))
+                    .foregroundStyle(Color.beansComment)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background {
+            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .beansCardShadow(radius: 8, y: 3)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private var filteredTracks: [Song] {
+        let kw = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !kw.isEmpty else { return tracks }
+        return tracks.filter { song in
+            song.name.lowercased().contains(kw)
+                || song.artists.lowercased().contains(kw)
+                || song.album.lowercased().contains(kw)
+        }
+    }
+
+    @MainActor
+    private func load() async {
+        let cache = DetailSongsCache.shared
+        let cacheKey = "soda-top-\(topList.id)"
+        if let cached = cache.cachedSongs(for: cacheKey) {
+            tracks = cached.songs
+            loading = false
+            errorMessage = nil
+            if cache.isFresh(cached) {
+                return
+            }
+        } else {
+            loading = true
+            errorMessage = nil
+        }
+        do {
+            let songs = try await SodaMusicAPI.shared.rankSongs(chartID: topList.id)
+            if !songs.isEmpty {
+                tracks = songs
+                cache.save(songs, for: cacheKey)
+            }
+            loading = false
+        } catch {
+            if tracks.isEmpty {
+                errorMessage = error.localizedDescription
+            } else {
+                BeansLogger.shared.log(
+                    "汽水音乐排行榜详情后台刷新失败，继续使用缓存 id=\(topList.id) error=\(error.localizedDescription)",
+                    level: .warn
+                )
+            }
+            loading = false
+        }
+    }
+}
+
 private struct HomeUnifiedSearchSheet: View {
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var player: PlayerManager
@@ -2110,12 +2289,13 @@ private struct HomeUnifiedSearchSheet: View {
             async let netease: [Song] = searchSongs(on: .netease, keyword: trimmed, enabledProviders: enabledProviders)
             async let qq: [Song] = searchSongs(on: .qq, keyword: trimmed, enabledProviders: enabledProviders)
             async let kugou: [Song] = searchSongs(on: .kugou, keyword: trimmed, enabledProviders: enabledProviders)
+            async let soda: [Song] = searchSongs(on: .soda, keyword: trimmed, enabledProviders: enabledProviders)
 
-            let merged = await (netease + qq + kugou)
+            let merged = await (netease + qq + kugou + soda)
             guard !Task.isCancelled else { return }
             results = deduplicated(merged)
             if results.isEmpty {
-                errorMessage = "三个平台都没有返回可展示的歌曲"
+                errorMessage = "已启用的平台都没有返回可展示的歌曲"
             } else {
                 BeansHaptics.success()
             }
@@ -2133,6 +2313,11 @@ private struct HomeUnifiedSearchSheet: View {
             return (try? await QQMusicAPI.shared.searchSongs(keyword: keyword, limit: 30)) ?? []
         case .kugou:
             return (try? await KugouMusicAPI.shared.searchSongs(keyword: keyword, limit: 30)) ?? []
+        case .soda:
+            // 汽水搜索需官方签名暂不可用：聚合搜索里只贡献空结果，不抛错打断其他平台；
+            // 原因在搜索页由 SodaMusicError.searchUnavailable 直接展示。
+            BeansLogger.shared.log("主页聚合搜索：汽水音乐搜索暂不可用，已跳过", level: .debug)
+            return []
         }
     }
 

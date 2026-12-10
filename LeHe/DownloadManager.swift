@@ -187,6 +187,7 @@ final class DownloadManager {
                 qqMid: song.qqMid,
                 qqMediaMid: song.qqMediaMid,
                 kugouID: thirdPartyKugouID,
+                sodaTrackID: song.sodaTrackID,
                 quality: quality
             ) {
                 BeansLogger.shared.log(
@@ -218,6 +219,10 @@ final class DownloadManager {
             )
         } else if song.source == .kugou {
             guard let urlString = try? await KugouMusicAPI.shared.songURL(song: song, quality: quality.beansQuality),
+                  let url = URL(string: urlString) else { return nil }
+            return ResolvedDownloadURL(url: url, actualQuality: quality, sourceName: nil)
+        } else if song.source == .soda {
+            guard let urlString = try? await SodaMusicAPI.shared.songURL(song: song, quality: quality.beansQuality),
                   let url = URL(string: urlString) else { return nil }
             return ResolvedDownloadURL(url: url, actualQuality: quality, sourceName: nil)
         } else {

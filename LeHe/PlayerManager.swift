@@ -531,7 +531,7 @@ final class PlayerManager: NSObject, ObservableObject {
             // 未命中则后台 3 秒内探测，本次按 unknown 走原有顺序，不拖慢播放。
             let membership = await MembershipProbe.shared.status(for: song.source)
             if song.isVIP {
-                // VIP 歌：后台并行预热三个平台的会员状态，之后来回切换直接读缓存。
+                // VIP 歌：后台并行预热四个平台的会员状态，之后来回切换直接读缓存。
                 MembershipProbe.shared.refreshAllInBackground()
             }
             var urlString: String?
@@ -578,6 +578,18 @@ final class PlayerManager: NSObject, ObservableObject {
                         thirdPartyQuality: thirdPartyQuality,
                         enableUnblock: enableUnblock,
                         strict: strictUnlock
+                    )
+                }
+            } else if song.source == .soda {
+                // 已确认非会员且是 VIP 歌：官方只返回 60 秒试听，直接跳过，不浪费一轮请求。
+                if sourcePreference != .thirdParty, !(song.isVIP && membership == .nonMember) {
+                    urlString = try? await SodaMusicAPI.shared.songURL(song: song, quality: quality)
+                }
+                if urlString == nil, sourcePreference != .official {
+                    resolvedThirdParty = await sodaFallback(
+                        song: song,
+                        thirdPartyQuality: thirdPartyQuality,
+                        enableUnblock: enableUnblock
                     )
                 }
             } else {
@@ -851,6 +863,55 @@ final class PlayerManager: NSObject, ObservableObject {
         }
 
         BeansLogger.shared.log("酷狗兜底：\(song.name) 第三方=未命中", level: .debug)
+        return nil
+    }
+
+    /// 汽水兜底：官方播放失败后使用内置音源作为备选（与酷狗兜底同构）。
+    private func sodaFallback(
+        song: Song,
+        thirdPartyQuality: ThirdPartyAudioQuality = .current,
+        enableUnblock: Bool
+    ) async -> UnblockService.Resolved? {
+        guard enableUnblock else { return nil }
+        let sodaTrackID = song.sodaTrackID ?? ""
+        if sodaTrackID.isEmpty {
+            BeansLogger.shared.log("汽水兜底跳过：缺少曲目 ID", level: .debug)
+        } else {
+            let resolved = await UnblockService.resolve(
+                name: song.name,
+                artists: song.artists,
+                neteaseID: 0,
+                songSource: .soda,
+                sodaTrackID: sodaTrackID,
+                quality: thirdPartyQuality
+            )
+            if let resolved {
+                BeansLogger.shared.log("汽水兜底：\(song.name) 汽水音源=命中", level: .debug)
+                return resolved
+            }
+        }
+
+        let strict = shouldLockOfficialOnly(song)
+        if AutoSwitchPlatformOnFailure.isEnabled,
+           let matched = await matchNetEaseSong(
+            name: song.name,
+            artists: song.artists,
+            durationMS: Int(song.duration * 1000),
+            strict: strict
+        ) {
+            let resolved = await UnblockService.resolve(
+                name: matched.name,
+                artists: matched.artists,
+                neteaseID: matched.id,
+                songSource: .netease,
+                quality: thirdPartyQuality,
+                strict: strict
+            )
+            BeansLogger.shared.log("汽水兜底转网易云音源：\(song.name) -> \(matched.name) 第三方=\(resolved != nil ? "命中" : "未命中")", level: .debug)
+            return resolved
+        }
+
+        BeansLogger.shared.log("汽水兜底：\(song.name) 第三方=未命中", level: .debug)
         return nil
     }
 
@@ -1568,6 +1629,18 @@ final class PlayerManager: NSObject, ObservableObject {
                 quality: quality,
                 excludedHosts: excludedHosts
             )
+        case .soda:
+            guard let sodaTrackID = song.sodaTrackID, !sodaTrackID.isEmpty else { return nil }
+            return await UnblockService.resolve(
+                name: song.name,
+                artists: song.artists,
+                neteaseID: 0,
+                songSource: .soda,
+                sodaTrackID: sodaTrackID,
+                quality: quality,
+                strict: strict,
+                excludedHosts: excludedHosts
+            )
         }
     }
 
@@ -1736,6 +1809,9 @@ final class PlayerManager: NSObject, ObservableObject {
             return QQMusicAuth.shared.vipBadge != nil
         case .kugou:
             return KugouMusicAuth.shared.vipBadge != nil
+        case .soda:
+            // 汽水暂无登录，会员状态未知，按无会员处理。
+            return false
         case .netease:
             guard let data = defaults.data(forKey: "beans.user"),
                   let user = try? JSONDecoder().decode(NetEaseUser.self, from: data) else {

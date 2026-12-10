@@ -42,10 +42,11 @@ enum SearchProvider: String, CaseIterable, Identifiable, Hashable {
     case netease = "网易云音乐"
     case qq = "QQ音乐"
     case kugou = "酷狗音乐"
+    case soda = "汽水音乐"
 
     var id: String { rawValue }
 
-    /// 主题色渐变：网易云红 / QQ 绿
+    /// 主题色渐变：网易云红 / QQ 绿 / 酷狗蓝 / 汽水青绿
     var tint: LinearGradient {
         switch self {
         case .netease: return LinearGradient(
@@ -57,6 +58,9 @@ enum SearchProvider: String, CaseIterable, Identifiable, Hashable {
         case .kugou: return LinearGradient(
             colors: [Color(red: 0.12, green: 0.58, blue: 0.95), Color(red: 0.02, green: 0.32, blue: 0.72)],
             startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .soda: return LinearGradient(
+            colors: [Color(red: 0.05, green: 0.75, blue: 0.55), Color(red: 0.02, green: 0.52, blue: 0.40)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 
@@ -65,6 +69,7 @@ enum SearchProvider: String, CaseIterable, Identifiable, Hashable {
         case .netease: return "cloud.fill"
         case .qq: return "play.rectangle.fill"
         case .kugou: return "music.note"
+        case .soda: return "music.note"
         }
     }
 
@@ -73,6 +78,7 @@ enum SearchProvider: String, CaseIterable, Identifiable, Hashable {
         case .netease: return "BrandNetease"
         case .qq: return "BrandQQ"
         case .kugou: return "BrandKugou"
+        case .soda: return nil
         }
     }
 }
@@ -847,6 +853,22 @@ struct SearchView: View {
                     let albums = try await KugouMusicAPI.shared.searchAlbums(keyword: trimmed)
                     guard !Task.isCancelled else { return }
                     await MainActor.run { albumResults = albums }
+                case (.soda, .song):
+                    // 汽水搜索需官方签名，SodaMusicAPI 直接抛明确错误（不在此静默返回空结果）。
+                    let songs = try await SodaMusicAPI.shared.searchSongs(keyword: trimmed, limit: 40)
+                    guard !Task.isCancelled else { return }
+                    await MainActor.run {
+                        songResults = songs
+                        if !songs.isEmpty { BeansHaptics.success() }
+                    }
+                case (.soda, .artist):
+                    let artists = try await SodaMusicAPI.shared.searchArtists(keyword: trimmed)
+                    guard !Task.isCancelled else { return }
+                    await MainActor.run { artistResults = artists }
+                case (.soda, .album):
+                    let albums = try await SodaMusicAPI.shared.searchAlbums(keyword: trimmed)
+                    guard !Task.isCancelled else { return }
+                    await MainActor.run { albumResults = albums }
                 }
                 let count = await MainActor.run {
                     selectedType == .song ? songResults.count : (selectedType == .artist ? artistResults.count : albumResults.count)
@@ -989,6 +1011,9 @@ struct AlbumDetailView: View {
                         (try? await KugouMusicAPI.shared.searchSongs(keyword: query, limit: 100)) ?? []
                     }
                 )
+            case .soda:
+                // 汽水专辑无法通过搜索发现，暂无专辑曲目入口（不把空结果伪装成接口失败）。
+                result = []
             }
             if !result.isEmpty {
                 cache.save(result, for: cacheKey)

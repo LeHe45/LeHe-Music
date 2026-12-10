@@ -32,7 +32,7 @@ final class MembershipProbe {
         let probedAt: Date
     }
 
-    private static let allSources: [SongSource] = [.netease, .qq, .kugou]
+    private static let allSources: [SongSource] = [.netease, .qq, .kugou, .soda]
 
     private let defaults = UserDefaults.standard
     private let lock = NSLock()
@@ -72,7 +72,7 @@ final class MembershipProbe {
         return .unknown
     }
 
-    /// 后台并行刷新全部三个平台的会员状态（各 ≤3 秒，总耗时取最慢的一个，不串行累加）。
+    /// 后台并行刷新全部平台的会员状态（各 ≤3 秒，总耗时取最慢的一个，不串行累加）。
     /// 用于 VIP 歌曲播放时预热，之后来回切换平台直接读缓存。
     func refreshAllInBackground() {
         for source in Self.allSources {
@@ -139,6 +139,9 @@ final class MembershipProbe {
         case .kugou:
             await KugouMusicAPI.shared.refreshMembershipStatus(force: true)
             return KugouMusicAuth.shared.hasMembership ? .member : .nonMember
+        case .soda:
+            // 汽水暂无登录、无会员探测接口：未知，不误标。
+            return .unknown
         }
     }
 
@@ -173,6 +176,9 @@ final class MembershipProbe {
             if KugouMusicAuth.shared.hasMembership { return .member }
             if !KugouMusicAuth.shared.isLoggedIn { return .nonMember }
             return nil
+        case .soda:
+            // 汽水暂无登录：游客身份一律按非会员处理，绝不误标为会员。
+            return .nonMember
         case .netease:
             guard let data = defaults.data(forKey: "beans.user"),
                   let user = try? JSONDecoder().decode(NetEaseUser.self, from: data) else {
