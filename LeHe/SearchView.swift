@@ -672,7 +672,7 @@ struct SearchView: View {
                 batchDownloadButton(songs: songResults)
             }
             ForEach(Array(songResults.enumerated()), id: \.element.identityKey) { index, song in
-                SongCell(song: song, showSource: true, suppressNativeCleanRowGlass: isNativeClean) {
+                SongCell(song: song, suppressNativeCleanRowGlass: isNativeClean, showSource: true) {
                     BeansHaptics.tap()
                     player.play(songs: songResults, startAt: index)
                 }
@@ -776,7 +776,7 @@ struct SearchView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 8)
                         ForEach(Array(songResults.enumerated()), id: \.element.identityKey) { index, song in
-                            SongCell(song: song, showSource: true, suppressNativeCleanRowGlass: isNativeClean) {
+                            SongCell(song: song, suppressNativeCleanRowGlass: isNativeClean, showSource: true) {
                                 BeansHaptics.tap()
                                 player.play(songs: songResults, startAt: index)
                             }
