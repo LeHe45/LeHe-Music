@@ -1104,7 +1104,7 @@ final class LXScriptSourceRunner {
         }
         let key = "\(source.id)|\(script.hashValue)"
         // 第一层结果与运行时都在 runner 的串行队列上取，避免缓存竞态。
-        let (base, runtime): (ScriptSourceProbe, BeansLXScriptRuntime?) = runtimeQueue.sync {
+        let (base, scriptRuntime): (ScriptSourceProbe, BeansLXScriptRuntime?) = runtimeQueue.sync {
             let cached = probeCache[key]
             let base = cached ?? fastProbe(source: source, script: script)
             if cached == nil { probeCache[key] = base }
@@ -1112,7 +1112,7 @@ final class LXScriptSourceRunner {
         }
         // 已有存活结果就不重复测（强制重测时第一层已把缓存刷成只有声明的结果）。
         if base.liveSources != nil { return base }
-        guard base.available, !base.musicSources.isEmpty, let runtime else { return base }
+        guard base.available, !base.musicSources.isEmpty, let scriptRuntime else { return base }
         let codes = base.musicSources.keys.sorted()
         let group = DispatchGroup()
         var live: [String] = []
@@ -1121,7 +1121,7 @@ final class LXScriptSourceRunner {
         for code in codes {
             group.enter()
             DispatchQueue.global(qos: .utility).async {
-                let (isLive, reason) = self.probeOnePlatform(runtime: runtime, providerCode: code)
+                let (isLive, reason) = self.probeOnePlatform(runtime: scriptRuntime, providerCode: code)
                 lock.lock()
                 if isLive {
                     live.append(code)
