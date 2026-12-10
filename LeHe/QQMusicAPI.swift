@@ -5,6 +5,7 @@ enum QQSearchType: Int {
     case song = 0
     case artist = 1
     case album = 2
+    case playlist = 3
 }
 
 /// QQ 音乐接口（搜索 / 播放地址 / 歌词 / 热搜）
@@ -318,6 +319,33 @@ final class QQMusicAPI {
             }
         }
         return []
+    }
+
+    /// 搜索歌单（musicu search_type=3；被风控返回 2001 时返回空，不抛错）
+    func searchPlaylists(keyword: String, limit: Int = 30) async throws -> [Playlist] {
+        guard let json = try? await musicu(musicuSearchPayload(keyword: keyword, limit: limit, type: .playlist)) else {
+            return []
+        }
+        let code = (json["req_1"] as? [String: Any])?["code"] as? Int
+        guard code != 2001 else { return [] }
+        let list = nestedArray(json, path: ["req_1", "data", "body", "songlist", "list"])
+        var playlists: [Playlist] = []
+        for item in list {
+            guard let id = item["dissid"] as? Int, id > 0 else { continue }
+            let name = item["dissname"] as? String ?? ""
+            guard !name.isEmpty else { continue }
+            let cover = item["imgurl"] as? String ?? ""
+            let trackCount = item["song_count"] as? Int ?? 0
+            playlists.append(Playlist(
+                id: id,
+                name: name,
+                coverURL: cover.isEmpty ? nil : URL(string: cover),
+                trackCount: trackCount,
+                source: .qq
+            ))
+            if playlists.count >= limit { break }
+        }
+        return playlists
     }
 
     private func parseAlbumItems(_ items: [[String: Any]]) -> [Album] {

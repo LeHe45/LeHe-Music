@@ -17,6 +17,8 @@ struct SongCell: View {
     var suppressNativeCleanRowGlass = false
     var playbackContext: [Song] = []
     var playbackIndex: Int?
+    /// 搜索结果里显示“来源：网易云”等平台行（聚合搜索必须标来源）；其他页面默认不显示
+    var showSource = false
     var onTap: (() -> Void)?
     /// 多选模式下点行是勾选，不应再从歌手名进歌手主页
     var artistTapEnabled = true
@@ -113,6 +115,13 @@ struct SongCell: View {
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 artistSubtitle
+                if showSource {
+                    Text("来源：\(song.source.displayName)")
+                        .font(BeansFont.appFont(11))
+                        .foregroundStyle(Color.beansComment)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)

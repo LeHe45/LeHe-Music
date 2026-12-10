@@ -511,6 +511,14 @@ final class NetEaseAPI {
         return albums
     }
 
+    /// 搜索歌单（type=1000）
+    func searchPlaylists(keyword: String, limit: Int = 30) async throws -> [Playlist] {
+        let json = try await request("/api/cloudsearch/pc", payload: ["s": keyword, "type": 1000, "limit": limit, "offset": 0, "total": true], crypto: "weapi")
+        let result = json["result"] as? [String: Any] ?? [:]
+        let list = result["playlists"] as? [[String: Any]] ?? []
+        return list.compactMap(Playlist.init(json:))
+    }
+
     // MARK: - 歌手主页
 
     /// 歌手热门歌曲（分页加载，避免接口单页最多返回 30 首）

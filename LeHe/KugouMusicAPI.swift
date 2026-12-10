@@ -630,6 +630,98 @@ final class KugouMusicAPI {
         return result
     }
 
+    /// 搜索歌单：复用综合搜索（gateway mixed）返回的分组，找歌单分组解析。
+    /// 分组类型名未在官方文档里写死，做宽容匹配；没有歌单分组时返回空，
+    /// 调用方显示“未找到相关歌单”，不抛错。
+    func searchPlaylists(keyword: String, limit: Int = 20) async throws -> [Playlist] {
+        let auth = KugouMusicAuth.shared
+        auth.prepareDevice()
+        let clientTime = "\(Int(Date().timeIntervalSince1970))"
+        let userID = auth.isLoggedIn ? auth.userId : "0"
+        let token = auth.isLoggedIn ? auth.token : ""
+        let mid = auth.mid
+        let dfid = auth.dfid
+        let uuid = auth.guid.isEmpty ? mid : auth.guid
+        var params: [String: String] = [
+            "ab_tag": "1",
+            "ability": "57343",
+            "albumhide": "1",
+            "apiver": "22",
+            "appid": "1000",
+            "area_code": "1",
+            "clienttime": clientTime,
+            "clientver": "20549",
+            "com_user_type": "0",
+            "cursor": "1",
+            "dfid": dfid,
+            "is_gpay": "0",
+            "iscorrection": "1",
+            "keyword": keyword,
+            "mid": mid,
+            "mode_ability": "0",
+            "nocollect": "0",
+            "osversion": "16.0",
+            "platform": "IOSFilter",
+            "recver": "2",
+            "req_ai": "1",
+            "search_ability": "31",
+            "search_source": "手动输入",
+            "sec_aggre": "1",
+            "sec_aggre_bitmap": "22",
+            "style_type": "3",
+            "tag": "em",
+            "token": token,
+            "userid": userID,
+            "uuid": uuid,
+        ]
+        params["signature"] = Self.searchSignature(params)
+
+        var components = URLComponents(string: "https://gateway.kugou.com/complexsearch/v3/search/mixed")!
+        components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = components.url else { throw NetEaseError.unknown("酷狗综合搜索地址无效") }
+        let headers = [
+            "KG-RF": "D4407D2505656C0FDC1621BA6FA3FEB5",
+            "KG-FAKE": "359933394",
+            "KG-FAKE-TYPE": "29,1",
+            "KG-RC": "1",
+            "UNI-UserAgent": "iOS16.0-Phone-1009-0-WiFi",
+            "Accept": "*/*",
+            "Accept-Language": "zh-Hans-CN;q=1",
+        ]
+        let json = try await getJSON(url, ua: "IPhone-20549-Search#183534257/723988397/625045823/284854956-SearchGeneralInfoWithKeyWordV8", headers: headers)
+        guard let data = json["data"] as? [String: Any],
+              let groups = data["lists"] as? [[String: Any]],
+              let playlistGroup = groups.first(where: {
+                  let type = Self.string($0["type"]).lowercased()
+                  return type == "special" || type == "playlist" || type == "gedan" || type == "songlist" || type == "collection"
+              }),
+              let rows = playlistGroup["lists"] as? [[String: Any]] else {
+            return []
+        }
+        var playlists: [Playlist] = []
+        var seen = Set<Int>()
+        for item in rows {
+            let id = Self.int(item["specialid"] ?? item["id"] ?? item["listid"])
+            guard id > 0, seen.insert(id).inserted else { continue }
+            let name = Self.clean(Self.string(item["specialname"] ?? item["name"] ?? item["listname"] ?? item["title"]))
+            guard !name.isEmpty else { continue }
+            let cover = Self.normalizeURL(
+                Self.string(item["imgurl"] ?? item["img_url"] ?? item["pic"] ?? item["cover"])
+                    .replacingOccurrences(of: "{size}", with: "400")
+            )
+            let trackCount = Self.int(item["songcount"] ?? item["song_count"] ?? item["count"])
+            playlists.append(Playlist(
+                id: id,
+                name: name,
+                coverURL: cover.isEmpty ? nil : URL(string: cover),
+                trackCount: trackCount,
+                source: .kugou
+            ))
+            if playlists.count >= limit { break }
+        }
+        return playlists
+    }
+
     /// 酷狗官方排行榜列表（移动站点 JSON）。
     func topLists(limit: Int = 10) async throws -> [KugouTopInfo] {
         if let upstream = try? await upstreamTopLists(limit: limit), !upstream.isEmpty {

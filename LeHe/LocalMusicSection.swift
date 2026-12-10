@@ -687,6 +687,7 @@ struct LocalSearchAddSheet: View {
     @State private var provider: SearchProvider = .netease
     private var searchProviders: [SearchProvider] { platformPrefs.enabledSearchProviders }
     @State private var task: Task<Void, Never>?
+    @State private var errorMessage: String?
 
     var body: some View {
         BeansNavigationStack {
@@ -723,9 +724,17 @@ struct LocalSearchAddSheet: View {
                     Spacer()
                 } else if results.isEmpty {
                     Spacer()
-                    Text("输入歌名搜索，点击结果加入本地歌单")
-                        .font(BeansFont.appFont(13))
-                        .foregroundStyle(Color.beansComment)
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(BeansFont.appFont(13))
+                            .foregroundStyle(Color.beansComment)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                    } else {
+                        Text("输入歌名搜索，点击结果加入本地歌单")
+                            .font(BeansFont.appFont(13))
+                            .foregroundStyle(Color.beansComment)
+                    }
                     Spacer()
                 } else {
                     List {
@@ -755,6 +764,13 @@ struct LocalSearchAddSheet: View {
         .onAppear {
             provider = platformPrefs.ensureVisible(provider)
         }
+        .onChange(of: provider) { _ in
+            // 切平台先清空旧结果与旧错误，再按当前关键词重搜
+            results = []
+            errorMessage = nil
+            guard !keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            runSearch()
+        }
         .onReceive(platformPrefs.changes) { _ in
             let next = platformPrefs.ensureVisible(provider)
             if next != provider { provider = next }
@@ -765,6 +781,9 @@ struct LocalSearchAddSheet: View {
         let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         task?.cancel()
+        // 新搜索开始先清空旧结果与旧错误，不让旧平台的歌留在界面上
+        results = []
+        errorMessage = nil
         task = Task {
             searching = true
             defer { if !Task.isCancelled { searching = false } }
@@ -782,7 +801,9 @@ struct LocalSearchAddSheet: View {
                 results = songs
             } catch {
                 guard !Task.isCancelled else { return }
-                ToastCenter.shared.show("搜索失败，请稍后再试")
+                // 失败时清空结果、直接显示真实错误，不再只弹通用 Toast
+                results = []
+                errorMessage = error.localizedDescription
             }
         }
     }
