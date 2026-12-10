@@ -71,6 +71,14 @@ struct MiniPlayerView: View {
                                 .padding(.vertical, 1.5)
                                 .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22)))
                         }
+                        if let source = player.currentPlaybackSource {
+                            Text(source.displayName)
+                                .font(BeansFont.appFont(8, .bold))
+                                .foregroundStyle(Color.beansComment)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1.5)
+                                .background(Capsule().fill(Color.beansComment.opacity(0.16)))
+                        }
                     }
                     Text(currentLyricLine?.text ?? player.currentSong?.artists ?? "")
                         .font(BeansFont.appFont(10))

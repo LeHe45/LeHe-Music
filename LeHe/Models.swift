@@ -214,6 +214,17 @@ enum SongSource: String, Codable, Sendable {
     }
 }
 
+extension SongSource {
+    /// 播放器上显示的平台名（与搜索结果的“来源：”一致）。
+    var displayName: String {
+        switch self {
+        case .netease: return beansLocalized("网易云音乐", "NetEase Cloud Music")
+        case .qq: return beansLocalized("QQ音乐", "QQ Music")
+        case .kugou: return beansLocalized("酷狗音乐", "Kugou Music")
+        }
+    }
+}
+
 struct Song: Identifiable, Hashable, Codable {
     let id: Int
     let name: String

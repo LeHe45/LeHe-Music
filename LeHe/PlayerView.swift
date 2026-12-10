@@ -1082,6 +1082,7 @@ struct PlayerView: View {
                     .truncationMode(.tail)
                     .contentShape(Rectangle())
                     .onTapGesture { openArtistHome() }
+                playbackSourceBadge(foreground: albumArtistForeground)
             }
 
             Spacer(minLength: 0)
@@ -1284,6 +1285,7 @@ struct PlayerView: View {
                     .truncationMode(.tail)
                     .contentShape(Rectangle())
                     .onTapGesture { openArtistHome() }
+                playbackSourceBadge(foreground: albumArtistForeground)
             }
 
             Spacer(minLength: 0)
@@ -1589,6 +1591,7 @@ struct PlayerView: View {
                     .shadow(color: albumGlow(albumArtistColor), radius: albumTextGlow ? 7 : 0, y: 1)
                     .contentShape(Rectangle())
                     .onTapGesture { openArtistHome() }
+                playbackSourceBadge(foreground: albumArtistForeground)
             }
             .padding(.horizontal, 36)
             .modifier(Layoutable(part: .title, enabled: layoutMode, data: $layoutData))
@@ -1715,6 +1718,7 @@ struct PlayerView: View {
                         .shadow(color: albumGlow(albumArtistColor), radius: albumTextGlow ? 7 : 0, y: 1)
                         .contentShape(Rectangle())
                         .onTapGesture { openArtistHome() }
+                    playbackSourceBadge(foreground: albumArtistForeground)
                 }
                 .padding(.horizontal, 18)
                 .modifier(Layoutable(part: .controlCenterTitle, enabled: layoutMode, data: $layoutData))
@@ -1977,6 +1981,7 @@ struct PlayerView: View {
                             .foregroundStyle(palette.secondary.opacity(0.78))
                             .monospacedDigit()
                     }
+                    playbackSourceBadge(foreground: AnyShapeStyle(palette.secondary))
                 }
 
                 Spacer(minLength: 0)
@@ -2221,6 +2226,18 @@ struct PlayerView: View {
         guard let song else { return "" }
         let parts = [song.artists, song.album].filter { !$0.isEmpty }
         return parts.isEmpty ? "未知歌曲" : parts.joined(separator: " · ")
+    }
+
+    /// 当前实际出声的平台标识：官方为歌曲来源平台，跨平台兜底时为实际提供音频的平台。
+    private func playbackSourceBadge(foreground: AnyShapeStyle) -> some View {
+        Group {
+            if let source = player.currentPlaybackSource {
+                Text("来源：\(source.displayName)")
+                    .font(BeansFont.appFont(11, .medium))
+                    .foregroundStyle(foreground)
+                    .lineLimit(1)
+            }
+        }
     }
 
     // MARK: - 进度区块（可点按 / 拖动的进度条 + 当前时间 / 总时长 + ±15 秒）
