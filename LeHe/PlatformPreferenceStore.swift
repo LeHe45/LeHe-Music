@@ -26,7 +26,11 @@ final class PlatformPreferenceStore: ObservableObject {
         } else {
             selectedRaw = Set(saved.map(Self.migrateRawValue))
         }
+        orderedRaw = UserDefaults.standard.stringArray(forKey: Self.orderKey)?
+            .map(Self.migrateRawValue) ?? []
         // 汽水音乐是新平台：老用户已有保存的启用列表时，一次性把它加进去（只迁移一次）。
+        // 注意：save() 是实例方法，必须在全部 stored property（selectedRaw 与 orderedRaw）
+        // 都初始化完成后才能调用，否则违反 Swift 两段式初始化，编译失败。
         if !saved.isEmpty,
            !UserDefaults.standard.bool(forKey: Self.sodaMigrationKey),
            !selectedRaw.contains(SearchProvider.soda.rawValue) {
@@ -34,8 +38,6 @@ final class PlatformPreferenceStore: ObservableObject {
             save()
         }
         UserDefaults.standard.set(true, forKey: Self.sodaMigrationKey)
-        orderedRaw = UserDefaults.standard.stringArray(forKey: Self.orderKey)?
-            .map(Self.migrateRawValue) ?? []
         normalize()
         normalizeOrder()
     }
