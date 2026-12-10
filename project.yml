@@ -1,0 +1,54 @@
+name: LeHe
+
+options:
+  deploymentTarget:
+    iOS: "15.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+
+targets:
+  LeHe:
+    type: application
+    platform: iOS
+    sources: [LeHe]
+    resources:
+      - LeHe/en.lproj
+      - LeHe/zh-Hans.lproj
+      - LeHe/LaunchAnimation.mp4
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lehe.music
+        MARKETING_VERSION: "1.8.1"
+        CURRENT_PROJECT_VERSION: "39"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: LeHe/LeHe-Bridging-Header.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: LeHe/Info.plist
+      properties:
+        CFBundleDisplayName: LeHe Music
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIBackgroundModes: [audio]
+        UILaunchScreen:
+          UIImageName: LaunchBackground
+          UIColorName: LaunchBackgroundColor
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CADisableMinimumFrameDurationOnPhone: true
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+
+schemes:
+  LeHe:
+    build:
+      targets:
+        LeHe: all
+    run:
+      config: Debug
+    archive:
+      config: Release
