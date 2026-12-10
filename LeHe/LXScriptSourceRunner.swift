@@ -1347,7 +1347,6 @@ final class LXScriptSourceRunner {
         case .netease: return "wy"
         case .qq: return "tx"
         case .kugou: return "kg"
-        case .soda: return "qs"
         }
     }
 

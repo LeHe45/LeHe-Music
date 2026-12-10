@@ -7,7 +7,6 @@ struct LocalMusicSection: View {
         case netease = "网易云音乐"
         case qq = "QQ音乐"
         case kugou = "酷狗音乐"
-        case soda = "汽水音乐"
 
         var id: String { rawValue }
     }
@@ -308,19 +307,6 @@ struct LocalMusicSection: View {
             }
         }
 
-        // MARK: 汽水音乐 → 单独的「汽水音乐喜欢」本地歌单（游客身份，无云端喜欢歌单，只同步本机红心）
-        if targets.contains(.soda) {
-            let uniqueSoda = dedupeSongs(favorites.sodaFavoriteSongs)
-            if !uniqueSoda.isEmpty {
-                details.append(platformSongCount("汽水音乐", uniqueSoda.count))
-                let playlistName = SyncTarget.soda.rawValue + "喜欢"
-                let added = store.syncSongs(uniqueSoda, intoPlaylistNamed: playlistName)
-                totalSynced += uniqueSoda.count
-                totalAdded += added
-                syncedPlaylistCount += 1
-            }
-        }
-
         syncing = false
         syncMessage = details.joined(separator: NSLocalizedString("，", comment: ""))
         ToastCenter.shared.show(totalSynced == 0
@@ -434,7 +420,6 @@ fileprivate struct SyncPlatformPicker: View {
         case .netease: return "music.note"
         case .qq: return "q.circle"
         case .kugou: return "dog"
-        case .soda: return "waveform"
         }
     }
 }
@@ -792,9 +777,6 @@ struct LocalSearchAddSheet: View {
                     songs = try await QQMusicAPI.shared.searchSongs(keyword: trimmed)
                 case .kugou:
                     songs = try await KugouMusicAPI.shared.searchSongs(keyword: trimmed)
-                case .soda:
-                    // 汽水搜索需官方签名，抛明确错误（不在此静默返回空结果）。
-                    songs = try await SodaMusicAPI.shared.searchSongs(keyword: trimmed, limit: 30)
                 }
                 guard !Task.isCancelled else { return }
                 results = songs

@@ -165,8 +165,6 @@ struct MiniPlayerView: View {
         var raw: String?
         if song.source == .kugou, let hash = song.kugouHash {
             raw = await KugouMusicAPI.shared.lyric(hash: hash, duration: song.duration)
-        } else if song.source == .soda, let trackID = song.sodaTrackID {
-            raw = await SodaMusicAPI.shared.lyric(trackID: trackID)
         } else if song.source == .qq, let mid = song.qqMid {
             raw = try? await QQMusicAPI.shared.lyric(songmid: mid)
         } else {

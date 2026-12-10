@@ -7,9 +7,6 @@ final class PlatformPreferenceStore: ObservableObject {
 
     private static let key = "beans.enabledPlatforms.v1"
     private static let orderKey = "beans.platformOrder.v1"
-    /// 汽水音乐上线时的一次性迁移标记：老用户已有保存的启用列表时，把汽水加进去；
-    /// 只迁移一次，之后用户在平台设置里关掉也不会再被加回来。
-    private static let sodaMigrationKey = "beans.platforms.sodaMigrated.v1"
 
     @Published private(set) var selectedRaw: Set<String>
     @Published var orderedRaw: [String]
@@ -28,16 +25,6 @@ final class PlatformPreferenceStore: ObservableObject {
         }
         orderedRaw = UserDefaults.standard.stringArray(forKey: Self.orderKey)?
             .map(Self.migrateRawValue) ?? []
-        // 汽水音乐是新平台：老用户已有保存的启用列表时，一次性把它加进去（只迁移一次）。
-        // 注意：save() 是实例方法，必须在全部 stored property（selectedRaw 与 orderedRaw）
-        // 都初始化完成后才能调用，否则违反 Swift 两段式初始化，编译失败。
-        if !saved.isEmpty,
-           !UserDefaults.standard.bool(forKey: Self.sodaMigrationKey),
-           !selectedRaw.contains(SearchProvider.soda.rawValue) {
-            selectedRaw.insert(SearchProvider.soda.rawValue)
-            save()
-        }
-        UserDefaults.standard.set(true, forKey: Self.sodaMigrationKey)
         normalize()
         normalizeOrder()
     }

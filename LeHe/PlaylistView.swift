@@ -36,9 +36,6 @@ struct PlaylistView: View {
             return qqAuth.rawUin.isEmpty ? qqAuth.playlistUin : qqAuth.rawUin
         case .kugou:
             return KugouMusicAuth.shared.userId
-        case .soda:
-            // 汽水暂无登录，无账号可言。
-            return ""
         }
     }
 
@@ -199,9 +196,6 @@ struct PlaylistView: View {
                     tracks = favorites.qqFavoriteSongs
                     BeansLogger.shared.log("QQ 我的喜欢页面网络结果为空，使用本地收藏回退 count=\(tracks.count)", level: tracks.isEmpty ? .warn : .info)
                 }
-            } else if playlist.source == .soda {
-                // 汽水暂无歌单接口（本版不产生汽水歌单，此分支仅防误走网易云接口）。
-                throw SodaMusicError.playlistUnavailable
             } else {
                 tracks = try await NetEaseAPI.shared.playlistTracks(id: playlist.id)
             }

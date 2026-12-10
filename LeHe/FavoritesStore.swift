@@ -11,20 +11,16 @@ final class FavoritesStore: ObservableObject {
     @Published private(set) var neteaseFavoriteSongs: [Song] = []
     /// 酷狗红心收藏（本地持久化，酷狗暂无稳定云端红心写入接口）
     @Published private(set) var kugouFavoriteSongs: [Song] = []
-    /// 汽水音乐红心收藏（本地持久化；汽水暂无登录，云端同步不适用）
-    @Published private(set) var sodaFavoriteSongs: [Song] = []
 
     private let defaults = UserDefaults.standard
     private let neteaseKey = "beans.fav.netease.v1"
     private let qqKey = "beans.fav.qq.v1"
     private let kugouKey = "beans.fav.kugou.v1"
-    private let sodaKey = "beans.fav.soda.v1"
 
     private init() {
         qqFavoriteSongs = Self.loadSongs(qqKey)
         neteaseFavoriteSongs = Self.loadSongs(neteaseKey)
         kugouFavoriteSongs = Self.loadSongs(kugouKey)
-        sodaFavoriteSongs = Self.loadSongs(sodaKey)
     }
 
     /// 该歌曲是否已收藏
@@ -40,8 +36,6 @@ final class FavoritesStore: ObservableObject {
             return qqFavoriteSongs.contains { $0.identityKey == song.identityKey }
         case .kugou:
             return kugouFavoriteSongs.contains { $0.identityKey == song.identityKey }
-        case .soda:
-            return sodaFavoriteSongs.contains { $0.identityKey == song.identityKey }
         }
     }
 
@@ -80,10 +74,6 @@ final class FavoritesStore: ObservableObject {
         case .kugou:
             let liked = !isLiked(song)
             updateKugou(song, liked: liked)
-            return true
-        case .soda:
-            let liked = !isLiked(song)
-            updateSoda(song, liked: liked)
             return true
         }
     }
@@ -137,16 +127,6 @@ final class FavoritesStore: ObservableObject {
             kugouFavoriteSongs.removeAll { $0.identityKey == song.identityKey }
         }
         saveSongs(kugouFavoriteSongs, key: kugouKey)
-    }
-
-    private func updateSoda(_ song: Song, liked: Bool) {
-        if liked {
-            sodaFavoriteSongs.removeAll { $0.identityKey == song.identityKey }
-            sodaFavoriteSongs.insert(song, at: 0)
-        } else {
-            sodaFavoriteSongs.removeAll { $0.identityKey == song.identityKey }
-        }
-        saveSongs(sodaFavoriteSongs, key: sodaKey)
     }
 
     private static func loadSongs(_ key: String) -> [Song] {

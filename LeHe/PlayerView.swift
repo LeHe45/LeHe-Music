@@ -2858,7 +2858,7 @@ struct PlayerView: View {
         return [text]
     }
 
-    /// 各平台歌曲链接（网易云 / QQ音乐 / 酷狗音乐 / 汽水音乐）
+    /// 各平台歌曲链接（网易云 / QQ音乐 / 酷狗音乐）
     private func shareURL(for song: Song) -> URL? {
         switch song.source {
         case .netease:
@@ -2872,12 +2872,6 @@ struct PlayerView: View {
         case .kugou:
             let encoded = song.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? song.name
             return URL(string: "https://www.kugou.com/yy/html/search.html#searchType=song&searchKeyWord=\(encoded)")
-        case .soda:
-            // 汽水曲目详情页（SEO 页，实测可打开；分享链接即该页）。
-            if let trackID = song.sodaTrackID {
-                return URL(string: "https://beta-luna.douyin.com/luna/h5/seo_track?track_id=\(trackID)&device_platform=web")
-            }
-            return nil
         }
     }
 
@@ -3029,9 +3023,6 @@ struct PlayerView: View {
         }
         if song.source == .kugou, let hash = song.kugouHash {
             let raw = await KugouMusicAPI.shared.lyric(hash: hash, duration: song.duration)
-            apply(LyricParser.parse(raw))
-        } else if song.source == .soda, let trackID = song.sodaTrackID {
-            let raw = await SodaMusicAPI.shared.lyric(trackID: trackID)
             apply(LyricParser.parse(raw))
         } else if song.source == .qq, let mid = song.qqMid {
             if let raw = try? await QQMusicAPI.shared.lyric(songmid: mid) {

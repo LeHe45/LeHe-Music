@@ -120,7 +120,6 @@ enum ThirdPartyAudioQuality: String, CaseIterable, Identifiable, Sendable {
         case .netease: return supported(providerCode: "wy")
         case .qq: return supported(providerCode: "tx")
         case .kugou: return supported(providerCode: "kg")
-        case .soda: return supported(providerCode: "qs")
         }
     }
 
@@ -202,12 +201,11 @@ enum AutoSwitchPlatformOnFailure {
     }
 }
 
-/// 歌曲来源（网易云 / QQ音乐 / 酷狗音乐 / 汽水音乐）
+/// 歌曲来源（网易云 / QQ音乐 / 酷狗音乐）
 enum SongSource: String, Codable, Sendable {
     case netease
     case qq
     case kugou
-    case soda
 
     /// 兼容旧版本地收藏：未知或已下线来源统一回退为网易云
     init(from decoder: Decoder) throws {
@@ -237,12 +235,6 @@ struct Song: Identifiable, Hashable, Codable {
     /// 付费/VIP 标记（网易云：0 免费、1 VIP、4 付费单曲；QQ：0 免费、非 0 付费）
     let fee: Int
 
-    /// 汽水音乐曲目 ID：source == .soda 时 id 本身就是 19 位曲目 ID（字符串形式），
-    /// 不另存字段，避免改动 Song 的 Codable 结构导致旧本地收藏解码失败。
-    var sodaTrackID: String? {
-        source == .soda ? String(id) : nil
-    }
-
     var formattedDuration: String {
         let total = max(0, Int(duration))
         return String(format: "%d:%02d", total / 60, total % 60)
@@ -254,7 +246,6 @@ struct Song: Identifiable, Hashable, Codable {
         case .qq: return "qq-\(id)"
         case .kugou: return "kugou-\(id)"
         case .netease: return "netease-\(id)"
-        case .soda: return "soda-\(id)"
         }
     }
 
@@ -268,9 +259,6 @@ struct Song: Identifiable, Hashable, Codable {
         case .qq:
             return fee != 0
         case .kugou:
-            return fee != 0
-        case .soda:
-            // 汽水 fee：0 免费、1 仅会员可播（label_info.only_vip_playable）。
             return fee != 0
         }
     }
@@ -456,14 +444,6 @@ struct QQTopInfo: Identifiable, Hashable {
 /// 酷狗官方排行榜总览项
 struct KugouTopInfo: Identifiable, Hashable {
     let id: Int
-    let name: String
-    let updateFrequency: String
-    let coverURL: URL?
-}
-
-/// 汽水音乐排行榜总览项（榜单 ID 为字符串；封面取自榜首歌曲专辑封面）
-struct SodaTopInfo: Identifiable, Hashable {
-    let id: String
     let name: String
     let updateFrequency: String
     let coverURL: URL?

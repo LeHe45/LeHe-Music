@@ -32,7 +32,6 @@ enum UnblockService {
         qqMid: String? = nil,
         qqMediaMid: String? = nil,
         kugouID: String? = nil,
-        sodaTrackID: String? = nil,
         quality: ThirdPartyAudioQuality = .current,
         strict: Bool = false,
         excludedHosts: Set<String> = []
@@ -44,7 +43,7 @@ enum UnblockService {
             .filter { source in
                 guard source.enabled else { return false }
                 return isScriptSource(source)
-                    || canUse(source: source, songSource: songSource, neteaseID: neteaseID, qqMid: qqMid, kugouID: kugouID, sodaTrackID: sodaTrackID)
+                    || canUse(source: source, songSource: songSource, neteaseID: neteaseID, qqMid: qqMid, kugouID: kugouID)
             }
         guard !sources.isEmpty else {
             BeansLogger.shared.log(
@@ -63,7 +62,6 @@ enum UnblockService {
             qqMid: qqMid,
             qqMediaMid: qqMediaMid,
             kugouID: kugouID,
-            sodaTrackID: sodaTrackID,
             quality: quality,
             excludedHosts: excludedHosts
         )
@@ -78,7 +76,6 @@ enum UnblockService {
         qqMid: String?,
         qqMediaMid: String?,
         kugouID: String?,
-        sodaTrackID: String?,
         quality: ThirdPartyAudioQuality,
         excludedHosts: Set<String>
     ) async -> Resolved? {
@@ -102,7 +99,6 @@ enum UnblockService {
                             qqMid: qqMid,
                             qqMediaMid: qqMediaMid,
                             kugouID: kugouID,
-                            sodaTrackID: sodaTrackID,
                             preferredQuality: quality,
                             excludedHosts: excludedHosts
                         )
@@ -116,7 +112,6 @@ enum UnblockService {
                         qqMid: qqMid,
                         qqMediaMid: qqMediaMid,
                         kugouID: kugouID,
-                        sodaTrackID: sodaTrackID,
                         preferredQuality: quality,
                         excludedHosts: excludedHosts
                     )
@@ -132,7 +127,7 @@ enum UnblockService {
         }
     }
 
-    private static func canUse(source: ThirdPartySource, songSource: SongSource, neteaseID: Int, qqMid: String?, kugouID: String?, sodaTrackID: String? = nil) -> Bool {
+    private static func canUse(source: ThirdPartySource, songSource: SongSource, neteaseID: Int, qqMid: String?, kugouID: String?) -> Bool {
         let expectedProvider = providerCode(for: songSource)
         if let provider = source.headers["source"], !provider.isEmpty, provider != expectedProvider {
             return false
@@ -142,9 +137,6 @@ enum UnblockService {
         }
         if songSource == .kugou {
             return kugouID?.isEmpty == false
-        }
-        if songSource == .soda {
-            return sodaTrackID?.isEmpty == false
         }
         return neteaseID > 0
     }
@@ -163,7 +155,6 @@ enum UnblockService {
         qqMid: String?,
         qqMediaMid: String?,
         kugouID: String?,
-        sodaTrackID: String?,
         preferredQuality: ThirdPartyAudioQuality,
         excludedHosts: Set<String>
     ) async -> Resolved? {
@@ -182,9 +173,6 @@ enum UnblockService {
         case .kugou:
             guard let kugouID, !kugouID.isEmpty else { return nil }
             songIDs = [kugouID]
-        case .soda:
-            guard let sodaTrackID, !sodaTrackID.isEmpty else { return nil }
-            songIDs = [sodaTrackID]
         default:
             return nil
         }
@@ -276,7 +264,6 @@ enum UnblockService {
         qqMid: String?,
         qqMediaMid: String?,
         kugouID: String?,
-        sodaTrackID: String?,
         preferredQuality: ThirdPartyAudioQuality,
         excludedHosts: Set<String>
     ) async -> Resolved? {
@@ -299,9 +286,6 @@ enum UnblockService {
         case .kugou:
             guard let kugouID, !kugouID.isEmpty else { return nil }
             songIDs = [kugouID]
-        case .soda:
-            guard let sodaTrackID, !sodaTrackID.isEmpty else { return nil }
-            songIDs = [sodaTrackID]
         default:
             return nil
         }
@@ -480,7 +464,7 @@ enum UnblockService {
         let sourceDefault = ThirdPartyAudioQuality(sourceValue: source.quality)
         let platformDefault: ThirdPartyAudioQuality = {
             switch songSource {
-            case .netease, .qq, .kugou, .soda:
+            case .netease, .qq, .kugou:
                 return .kb320
             }
         }()
@@ -603,7 +587,6 @@ enum UnblockService {
         case .netease: return "wy"
         case .qq: return "tx"
         case .kugou: return "kg"
-        case .soda: return "qs"
         }
     }
 

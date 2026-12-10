@@ -475,7 +475,6 @@ private struct SourceRow: View {
         case "kg": return beansLocalized("酷狗", "Kugou")
         case "kw": return beansLocalized("酷我", "Kuwo")
         case "mg": return beansLocalized("咪咕", "Migu")
-        case "qs", "sd": return beansLocalized("汽水", "Qishui")
         case "joox": return "JOOX"
         default: return code.uppercased()
         }
@@ -721,7 +720,6 @@ private enum ThirdPartySourcePlatform: String, CaseIterable, Identifiable {
     case netease
     case qq
     case kugou
-    case soda
 
     var id: String { rawValue }
 
@@ -731,7 +729,6 @@ private enum ThirdPartySourcePlatform: String, CaseIterable, Identifiable {
         case .netease: return beansLocalized("网易云音乐", "NetEase Cloud Music")
         case .qq: return beansLocalized("QQ音乐", "QQ Music")
         case .kugou: return beansLocalized("酷狗音乐", "Kugou Music")
-        case .soda: return beansLocalized("汽水音乐", "Soda Music")
         }
     }
 
@@ -741,7 +738,6 @@ private enum ThirdPartySourcePlatform: String, CaseIterable, Identifiable {
         case .netease: return "wy"
         case .qq: return "tx"
         case .kugou: return "kg"
-        case .soda: return "qs"
         }
     }
 
@@ -753,8 +749,6 @@ private enum ThirdPartySourcePlatform: String, CaseIterable, Identifiable {
             self = .qq
         case "kg", "kugou":
             self = .kugou
-        case "qs", "sd", "soda":
-            self = .soda
         default:
             self = .all
         }
