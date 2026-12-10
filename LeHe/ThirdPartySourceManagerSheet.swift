@@ -17,6 +17,8 @@ struct ThirdPartySourceManagerSheet: View {
     /// 音源可用性检测结果（source id -> 检测结果），只在内存里缓存，脚本改了自动失效。
     @State private var probeResults: [String: ScriptSourceProbe] = [:]
     @State private var probingIDs: Set<String> = []
+    /// 正在做后端存活检测的音源（第二层，后台跑；第一层声明结果已先显示）。
+    @State private var livenessIDs: Set<String> = []
 
     var body: some View {
         NavigationView {
@@ -252,6 +254,7 @@ struct ThirdPartySourceManagerSheet: View {
                             canMoveDown: index < visibleSources.count - 1,
                             probe: probeResults[source.id],
                             isProbing: probingIDs.contains(source.id),
+                            isCheckingBackends: livenessIDs.contains(source.id),
                             onEdit: {
                                 editingDraft = ThirdPartySourceDraft(source: source)
                             },
@@ -302,6 +305,18 @@ struct ThirdPartySourceManagerSheet: View {
         let result = await LXScriptSourceRunner.shared.probe(source: source, force: force)
         probingIDs.remove(source.id)
         probeResults[source.id] = result
+        // 第二层：后台做后端存活检测（不阻塞列表显示）。只有声明了平台的音源才测；
+        // 完成后更新状态。脚本改了就按新哈希重测，旧任务的结果不覆盖新脚本。
+        guard result.available, !result.musicSources.isEmpty else { return }
+        let scriptHash = source.script?.hashValue
+        livenessIDs.insert(source.id)
+        Task {
+            let live = await LXScriptSourceRunner.shared.probeLiveness(source: source)
+            livenessIDs.remove(source.id)
+            guard let current = store.managementVisibleSources.first(where: { $0.id == source.id }),
+                  current.script?.hashValue == scriptHash else { return }
+            probeResults[source.id] = live
+        }
     }
 
     private func importCurrentInput() async {
@@ -389,6 +404,7 @@ private struct SourceRow: View {
     let canMoveDown: Bool
     let probe: ScriptSourceProbe?
     let isProbing: Bool
+    let isCheckingBackends: Bool
     let onEdit: () -> Void
     let onRemove: () -> Void
     let onMoveUp: () -> Void
@@ -422,17 +438,47 @@ private struct SourceRow: View {
 
     /// 脚本上报的可用平台与音质（按 provider code 排序，与图一一致），
     /// 非脚本音源只在明确声明了 qualities 时才显示。
+    /// 存活检测落地后只列真正能用的平台（死掉的不再列）；没落地前先按声明全列。
     private var supportedLine: String? {
         if hasScript {
             guard let probe, !probe.musicSources.isEmpty else { return nil }
-            let parts = probe.musicSources.keys.sorted().map { code in
-                "\(code) (\(probe.musicSources[code]!.joined(separator: ", ")))"
+            let codes: [String]
+            if let live = probe.liveSources {
+                codes = live.sorted()
+                guard !codes.isEmpty else { return nil }
+            } else {
+                codes = probe.musicSources.keys.sorted()
+            }
+            let parts = codes.map { code in
+                "\(code) (\(probe.musicSources[code]?.joined(separator: ", ") ?? ""))"
             }
             return beansLocalized("支持：", "Supports: ") + parts.joined(separator: "; ")
         }
         let qualities = explicitHeaderQualities
         guard !qualities.isEmpty else { return nil }
         return beansLocalized("支持：", "Supports: ") + qualities.joined(separator: "、")
+    }
+
+    /// 存活检测后死掉的平台与原因（只在检测落地且有死平台时显示）。
+    private var deadLine: String? {
+        guard hasScript, let dead = probe?.deadReasons, !dead.isEmpty else { return nil }
+        let parts = dead.keys.sorted().map { code in
+            "\(Self.providerDisplayName(code: code))：\(dead[code] ?? "解析失败")"
+        }
+        return parts.joined(separator: "；")
+    }
+
+    private static func providerDisplayName(code: String) -> String {
+        switch code.lowercased() {
+        case "wy": return beansLocalized("网易", "NetEase")
+        case "tx": return "QQ"
+        case "kg": return beansLocalized("酷狗", "Kugou")
+        case "kw": return beansLocalized("酷我", "Kuwo")
+        case "mg": return beansLocalized("咪咕", "Migu")
+        case "qs", "sd": return beansLocalized("汽水", "Qishui")
+        case "joox": return "JOOX"
+        default: return code.uppercased()
+        }
     }
 
     private var explicitHeaderQualities: [String] {
@@ -461,9 +507,15 @@ private struct SourceRow: View {
                 }
             } else if let probe {
                 if probe.available {
-                    Label(beansLocalized("LX User API 音源可用", "LX User API source available"), systemImage: "checkmark.circle.fill")
-                        .font(BeansFont.appFont(12, .semibold))
-                        .foregroundStyle(Color.green)
+                    HStack(spacing: 6) {
+                        Label(beansLocalized("LX User API 音源可用", "LX User API source available"), systemImage: "checkmark.circle.fill")
+                            .font(BeansFont.appFont(12, .semibold))
+                            .foregroundStyle(Color.green)
+                        if isCheckingBackends {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        }
+                    }
                 } else {
                     Label(beansLocalized("音源不可用", "Source unavailable"), systemImage: "xmark.circle.fill")
                         .font(BeansFont.appFont(12, .semibold))
@@ -515,6 +567,13 @@ private struct SourceRow: View {
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let deadLine {
+                        Text(deadLine)
+                            .font(BeansFont.appFont(11))
+                            .foregroundStyle(Color.red.opacity(0.75))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
                 Spacer()
                 Toggle("", isOn: Binding(get: { source.enabled }, set: onToggle))
@@ -535,7 +594,7 @@ private struct SourceRow: View {
                     Button {
                         onVerify()
                     } label: {
-                        if isProbing {
+                        if isProbing || isCheckingBackends {
                             ProgressView()
                                 .scaleEffect(0.8)
                         } else {
@@ -544,7 +603,7 @@ private struct SourceRow: View {
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.96))
                     .foregroundStyle(Color.beansAmber)
-                    .disabled(isProbing)
+                    .disabled(isProbing || isCheckingBackends)
                     .accessibilityLabel(beansLocalized("检测音源", "Check source"))
                 }
 

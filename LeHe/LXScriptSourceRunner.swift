@@ -220,7 +220,9 @@ final class BeansLXScriptBridge: NSObject, BeansLXScriptBridgeExports {
 
     init(runtimeQueue: DispatchQueue, source: ThirdPartySource, script: String) {
         self.runtimeQueue = runtimeQueue
-        self.version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.6.5.1"
+        // lx.version 是 LX 自定义源 API 的版本号（当前为 2.0.0），不是 App 版本号。
+        // 脚本据此判断宿主支持哪些 API；返回 App 版本号（如 1.8.1）会让脚本误判 API 很旧。
+        self.version = "2.0.0"
         self.currentScriptInfo = [
             "name": source.name,
             "version": source.headers["version"] ?? "",
@@ -238,7 +240,8 @@ final class BeansLXScriptBridge: NSObject, BeansLXScriptBridgeExports {
         let requestOptions = dictionary(from: options?.toObject())
         guard let requestURL = URL(string: url) else {
             runtimeQueue.async {
-                callback.call(withArguments: [[ "message": "Invalid URL" ], NSNull()])
+                // LX 回调是三参 (err, resp, body)，第三个 body 缺省时传 null。
+                callback.call(withArguments: [[ "message": "Invalid URL" ], NSNull(), NSNull()])
             }
             return
         }
@@ -279,16 +282,34 @@ final class BeansLXScriptBridge: NSObject, BeansLXScriptBridgeExports {
                 }
             }
         }
+        // LX 规范还支持 form / formData：按 application/x-www-form-urlencoded 发送。
+        // 只有 body 缺席时才用（body 优先，与 needle 的行为一致）。
+        if request.httpBody == nil {
+            let formDict: [String: Any]?
+            if let form = requestOptions["form"] {
+                formDict = dictionary(from: form)
+            } else if let formData = requestOptions["formData"] {
+                formDict = dictionary(from: formData)
+            } else {
+                formDict = nil
+            }
+            if let formDict, !formDict.isEmpty {
+                request.httpBody = Self.formURLEncoded(formDict).data(using: .utf8)
+                if request.value(forHTTPHeaderField: "Content-Type") == nil {
+                    request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+                }
+            }
+        }
 
         session.dataTask(with: request) { [weak self] data, response, error in
             guard let self else { return }
             self.runtimeQueue.async {
                 if let error {
-                    callback.call(withArguments: [[ "message": error.localizedDescription ], NSNull()])
+                    callback.call(withArguments: [[ "message": error.localizedDescription ], NSNull(), NSNull()])
                     return
                 }
                 guard let http = response as? HTTPURLResponse else {
-                    callback.call(withArguments: [[ "message": "No HTTP response" ], NSNull()])
+                    callback.call(withArguments: [[ "message": "No HTTP response" ], NSNull(), NSNull()])
                     return
                 }
                 let parsed = self.parseBody(data)
@@ -314,12 +335,24 @@ final class BeansLXScriptBridge: NSObject, BeansLXScriptBridgeExports {
                     "ok": (200..<300).contains(http.statusCode)
                 ]
                 if http.statusCode >= 400 {
-                    callback.call(withArguments: [[ "message": "HTTP \(http.statusCode)" ], responseObject])
+                    callback.call(withArguments: [[ "message": "HTTP \(http.statusCode)" ], responseObject, body])
                 } else {
-                    callback.call(withArguments: [NSNull(), responseObject])
+                    callback.call(withArguments: [NSNull(), responseObject, body])
                 }
             }
         }.resume()
+    }
+
+    /// 把字典编码为 application/x-www-form-urlencoded（key=value&key2=value2）。
+    private static func formURLEncoded(_ dict: [String: Any]) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return dict.keys.sorted().map { key in
+            let value = String(describing: dict[key] ?? "")
+            let encodedKey = key.addingPercentEncoding(withAllowedCharacters: allowed) ?? key
+            let encodedValue = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+            return "\(encodedKey)=\(encodedValue)"
+        }.joined(separator: "&")
     }
 
     func on(_ event: String, _ handler: JSValue) {
@@ -877,8 +910,15 @@ final class BeansLXScriptRuntime {
     }
 
     func invokeRequest(payload: [String: Any], timeout: TimeInterval = 25) -> Any? {
+        invokeRequestDetailed(payload: payload, timeout: timeout).value
+    }
+
+    /// 带失败原因的调用：value 为脚本返回的解析结果，errorMessage 为脚本 reject 时的
+    /// 报错原文（调用超时则为 nil）。探活检测用它来写明每个平台死在哪。
+    func invokeRequestDetailed(payload: [String: Any], timeout: TimeInterval = 25) -> (value: Any?, errorMessage: String?) {
         let semaphore = DispatchSemaphore(value: 0)
         var result: Any?
+        var failureMessage: String?
         let resultLock = NSLock()
         let done = BeansLXScriptDoneBridge()
         let rejectSourceID = sourceID
@@ -889,6 +929,9 @@ final class BeansLXScriptRuntime {
             semaphore.signal()
         }
         done.onReject = { message in
+            resultLock.lock()
+            failureMessage = message
+            resultLock.unlock()
             BeansLogger.shared.log("第三方脚本解析失败：\(rejectSourceID) \(message)", level: .error)
             semaphore.signal()
         }
@@ -958,17 +1001,24 @@ final class BeansLXScriptRuntime {
         }
         resultLock.lock()
         let finalResult = result
+        let finalError = failureMessage
         resultLock.unlock()
-        return finalResult
+        return (finalResult, finalError)
     }
 }
 
-/// 脚本音源可用性检测结果。只看脚本本身是否加载成功并上报了可用平台/解析入口，
-/// 不真的去解析某首歌、不新增网络请求、不碰已知的失效后端。
+/// 脚本音源可用性检测结果。
+/// 第一层（声明）：脚本是否加载成功并上报了可用平台/解析入口（不发网络请求）。
+/// 第二层（存活）：liveSources/deadReasons，nil 表示尚未做存活检测；落地后 available
+/// 以真实后端为准（至少一个平台返回可播放地址才算可用）。
 struct ScriptSourceProbe: Sendable {
     var available: Bool
     /// 脚本上报的可用平台：provider code -> 音质原始字符串（脚本声明的原值）。
     var musicSources: [String: [String]]
+    /// 返回过可播放地址的平台（provider code），nil = 尚未做存活检测。
+    var liveSources: [String]? = nil
+    /// 未返回地址的平台 -> 失败原因短语，nil = 尚未做存活检测。
+    var deadReasons: [String: String]? = nil
 }
 
 /// 检测 continuation 的一次性恢复盒：求值块与超时块在不同队列上跑，
@@ -1014,14 +1064,7 @@ final class LXScriptSourceRunner {
                     box.resumeOnce(cached)
                     return
                 }
-                let result: ScriptSourceProbe
-                if let runtime = self.runtime(for: source, script: script) {
-                    let sources = runtime.declaredSources() ?? [:]
-                    let hasResolver = runtime.hasMusicURLResolver()
-                    result = ScriptSourceProbe(available: !sources.isEmpty || hasResolver, musicSources: sources)
-                } else {
-                    result = ScriptSourceProbe(available: false, musicSources: [:])
-                }
+                let result = self.fastProbe(source: source, script: script)
                 self.probeCache[key] = result
                 box.resumeOnce(result)
             }
@@ -1029,6 +1072,142 @@ final class LXScriptSourceRunner {
                 box.resumeOnce(ScriptSourceProbe(available: false, musicSources: [:]))
             }
         }
+    }
+
+    /// 第一层（声明）检测：加载脚本（走运行时缓存），读脚本上报的 musicSources 与
+    /// 解析入口。不发任何网络请求，所以很快；存活检测在 probeLiveness 里另外做。
+    private func fastProbe(source: ThirdPartySource, script: String) -> ScriptSourceProbe {
+        if let runtime = runtime(for: source, script: script) {
+            let sources = runtime.declaredSources() ?? [:]
+            let hasResolver = runtime.hasMusicURLResolver()
+            return ScriptSourceProbe(available: !sources.isEmpty || hasResolver, musicSources: sources)
+        }
+        return ScriptSourceProbe(available: false, musicSources: [:])
+    }
+
+    /// 后端存活检测（第二层）：对脚本声明的每个平台各做一次 musicUrl 解析（固定测试曲
+    /// 周杰伦《晴天》：网易 186016、QQ songmid 0039MnYb0qxYhV、酷狗 hash
+    /// b3a52a7a958bf0aed0ebfba2e9a818b7，JOOX 复用 QQ songmid），并行跑、每平台
+    /// 20 秒上限；只判断后端是否返回可播放地址，不下载音频。结果合并进检测缓存，
+    /// 只有脚本改了（source id + 脚本哈希变了）才重新检测。只在后台跑，不阻塞列表显示。
+    func probeLiveness(source: ThirdPartySource) async -> ScriptSourceProbe {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: self.probeLivenessSync(source: source))
+            }
+        }
+    }
+
+    private func probeLivenessSync(source: ThirdPartySource) -> ScriptSourceProbe {
+        guard let script = source.script, !script.isEmpty else {
+            return ScriptSourceProbe(available: false, musicSources: [:])
+        }
+        let key = "\(source.id)|\(script.hashValue)"
+        // 第一层结果与运行时都在 runner 的串行队列上取，避免缓存竞态。
+        let (base, runtime): (ScriptSourceProbe, BeansLXScriptRuntime?) = runtimeQueue.sync {
+            let cached = probeCache[key]
+            let base = cached ?? fastProbe(source: source, script: script)
+            if cached == nil { probeCache[key] = base }
+            return (base, runtime(for: source, script: script))
+        }
+        // 已有存活结果就不重复测（强制重测时第一层已把缓存刷成只有声明的结果）。
+        if base.liveSources != nil { return base }
+        guard base.available, !base.musicSources.isEmpty, let runtime else { return base }
+        let codes = base.musicSources.keys.sorted()
+        let group = DispatchGroup()
+        var live: [String] = []
+        var dead: [String: String] = [:]
+        let lock = NSLock()
+        for code in codes {
+            group.enter()
+            DispatchQueue.global(qos: .utility).async {
+                let (isLive, reason) = self.probeOnePlatform(runtime: runtime, providerCode: code)
+                lock.lock()
+                if isLive {
+                    live.append(code)
+                } else if let reason {
+                    dead[code] = reason
+                }
+                lock.unlock()
+                group.leave()
+            }
+        }
+        group.wait()
+        var merged = base
+        merged.liveSources = live.sorted()
+        merged.deadReasons = dead
+        // 存活检测落地后，可用性以真实后端为准：至少一个平台返回地址才算可用。
+        merged.available = !live.isEmpty
+        runtimeQueue.sync { probeCache[key] = merged }
+        return merged
+    }
+
+    /// 对一个平台做一次 musicUrl 解析（探活）。返回（是否拿到可播放地址，失败原因短语）。
+    private func probeOnePlatform(runtime: BeansLXScriptRuntime, providerCode: String) -> (live: Bool, reason: String?) {
+        let payload: [String: Any] = [
+            "action": "musicUrl",
+            "source": providerCode,
+            "info": [
+                "type": "320k",
+                "musicInfo": Self.probeTestMusicInfo(providerCode: providerCode)
+            ]
+        ]
+        let (value, error) = runtime.invokeRequestDetailed(payload: payload, timeout: 20)
+        if let urlString = value.flatMap({ extractURLString(from: $0) }),
+           let url = URL(string: urlString),
+           let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            return (true, nil)
+        }
+        return (false, Self.shortProbeReason(from: error))
+    }
+
+    /// 探活测试曲：周杰伦《晴天》，三家都有真实 ID（网易 186016、QQ songmid
+    /// 0039MnYb0qxYhV、酷狗 hash b3a52a7a958bf0aed0ebfba2e9a818b7；JOOX 复用 QQ
+    /// songmid）。只做一次 musicUrl 解析、不下载音频；后端返回地址即视为存活。
+    private static func probeTestMusicInfo(providerCode: String) -> [String: Any] {
+        [
+            "id": "186016",
+            "songId": "186016",
+            "musicId": "186016",
+            "musicrid": "186016",
+            "mid": "0039MnYb0qxYhV",
+            "songmid": "0039MnYb0qxYhV",
+            "mediaId": "003Qui1q2u1Zho",
+            "media_mid": "003Qui1q2u1Zho",
+            "mediaMid": "003Qui1q2u1Zho",
+            "strMediaMid": "003Qui1q2u1Zho",
+            "copyrightId": "186016",
+            "contentId": "186016",
+            "hash": "b3a52a7a958bf0aed0ebfba2e9a818b7",
+            "rid": "186016",
+            "name": "晴天",
+            "songName": "晴天",
+            "singer": "周杰伦",
+            "artist": "周杰伦",
+            "artists": ["周杰伦"],
+            "source": providerCode,
+            "album": "叶惠美",
+            "albumName": "叶惠美",
+            "albumId": "966846",
+            "albumAudioId": "32100650",
+            "interval": "",
+            "_types": [String: Any](),
+            "meta": [String: Any]()
+        ]
+    }
+
+    /// 把脚本探活失败的报错原文浓缩成一句短原因（界面上显示用）。
+    private static func shortProbeReason(from error: String?) -> String {
+        guard let error, !error.isEmpty else { return "请求超时" }
+        if error.contains("接口不存在") { return "接口已失效" }
+        if error.contains("授权") { return "授权被拒" }
+        if error.contains("超时") { return "请求超时" }
+        if error.contains("令牌") || error.contains("fetch failed") || error.contains("无法连接") || error.contains("网络") {
+            return "无法连接"
+        }
+        if error.contains("不支持音质") { return "不支持该音质" }
+        if error.contains("无数据") { return "后端无数据" }
+        return "解析失败"
     }
 
     func resolve(
