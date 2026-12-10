@@ -1087,7 +1087,7 @@ final class LXScriptSourceRunner {
 
     /// 后端存活检测（第二层）：对脚本声明的每个平台各做一次 musicUrl 解析（固定测试曲
     /// 周杰伦《晴天》：网易 186016、QQ songmid 0039MnYb0qxYhV、酷狗 hash
-    /// b3a52a7a958bf0aed0ebfba2e9a818b7，JOOX 复用 QQ songmid），并行跑、每平台
+    /// b3a52a7a958bf0aed0ebfba2e9a818b7，JOOX 复用 QQ songmid），顺序跑、每平台
     /// 20 秒上限；只判断后端是否返回可播放地址，不下载音频。结果合并进检测缓存，
     /// 只有脚本改了（source id + 脚本哈希变了）才重新检测。只在后台跑，不阻塞列表显示。
     func probeLiveness(source: ThirdPartySource) async -> ScriptSourceProbe {
@@ -1114,25 +1114,22 @@ final class LXScriptSourceRunner {
         if base.liveSources != nil { return base }
         guard base.available, !base.musicSources.isEmpty, let scriptRuntime else { return base }
         let codes = base.musicSources.keys.sorted()
-        let group = DispatchGroup()
+        // 逐平台顺序检测，禁止并行：脚本运行时只有一条串行队列，并行派发会让 8 个
+        // 调用在队列里排队，而每个调用的 20 秒超时从调用时刻起算——排在后面的
+        // 平台（tx、wy）还没轮到就已经超时，被误判为死亡（实测 8 个平台耗时合计
+        // 约 29 秒，tx 排第 7 位、约 20.5 秒才轮到）。顺序跑时每个平台都独占
+        // 完整的 20 秒预算；同时也避开了脚本 3 次/秒的限流。总耗时约 30 秒，
+        // 在后台跑，不阻塞列表显示。
         var live: [String] = []
         var dead: [String: String] = [:]
-        let lock = NSLock()
         for code in codes {
-            group.enter()
-            DispatchQueue.global(qos: .utility).async {
-                let (isLive, reason) = self.probeOnePlatform(runtime: scriptRuntime, providerCode: code)
-                lock.lock()
-                if isLive {
-                    live.append(code)
-                } else if let reason {
-                    dead[code] = reason
-                }
-                lock.unlock()
-                group.leave()
+            let (isLive, reason) = self.probeOnePlatform(runtime: scriptRuntime, providerCode: code)
+            if isLive {
+                live.append(code)
+            } else if let reason {
+                dead[code] = reason
             }
         }
-        group.wait()
         var merged = base
         merged.liveSources = live.sorted()
         merged.deadReasons = dead
