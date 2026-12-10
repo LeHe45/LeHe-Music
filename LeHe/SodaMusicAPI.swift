@@ -130,8 +130,9 @@ final class SodaMusicAPI {
         }()
         for tier in preferred {
             guard let item = list.first(where: { Self.string($0["Quality"]).lowercased() == tier }),
-                  let url = Self.string(item["MainPlayUrl"]), !url.isEmpty,
+                  !Self.string(item["MainPlayUrl"]).isEmpty,
                   Self.string(item["EncryptionMethod"]).isEmpty else { continue }
+            let url = Self.string(item["MainPlayUrl"])
             let duration = Self.double(item["Duration"])
             if duration > 0, song.duration > 0, duration < song.duration * 0.9 {
                 // 试听片段：不把 60 秒试听当整曲播，继续试下一档（各档一般同为试听）。
@@ -236,9 +237,10 @@ final class SodaMusicAPI {
     private static func coverURL(from track: [String: Any]) -> URL? {
         guard let album = track["album"] as? [String: Any],
               let cover = album["url_cover"] as? [String: Any],
-              let uri = string(cover["uri"]), !uri.isEmpty,
+              !string(cover["uri"]).isEmpty,
               let bases = cover["urls"] as? [Any],
               let base = bases.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) else { return nil }
+        let uri = string(cover["uri"])
         return URL(string: base + uri + "~c5_400x400.jpeg")
     }
 
