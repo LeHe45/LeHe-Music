@@ -935,3 +935,16 @@ struct ToastView: View {
             .allowsHitTesting(false)
     }
 }
+
+extension View {
+    /// 导航栏（含搜索框抽屉）垫常规材质，避免搜索框悬浮透字压列表。
+    /// toolbarBackground 是 iOS 16+ API，部署目标 iOS 15 必须守卫。
+    @ViewBuilder
+    func beansNavBarBackground() -> some View {
+        if #available(iOS 16.0, *) {
+            self.toolbarBackground(.regularMaterial, for: .navigationBar)
+        } else {
+            self
+        }
+    }
+}

@@ -500,7 +500,7 @@ struct LocalPlaylistDetailSheet: View {
                     .beansScrollContentBackgroundHidden()
                     .listStyle(.plain)
                     .searchable(text: $playlistSearchText, placement: .navigationBarDrawer(displayMode: .always), prompt: LocalizedStringKey("搜索本地歌单歌曲"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
                 } else {
                     EmptyStateView(icon: "music.note.list", text: "歌单不存在或已删除")
                 }

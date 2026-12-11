@@ -1409,7 +1409,7 @@ struct QQTopListDetailView: View {
             .navigationTitle(beansChartName(name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
         .task { await load() }
     }
 
@@ -1520,7 +1520,7 @@ struct QQPlaylistSongsSheet: View {
             .navigationTitle(playlist.name)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索歌单内歌曲", "Search playlist songs"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
         .task { await load() }
     }
 
@@ -1603,7 +1603,7 @@ struct DailySongsSheet: View {
             .navigationTitle("今日推荐")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索每日推荐", "Search daily recommendations"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
     }
 
     private var filteredSongs: [Song] {
@@ -1682,7 +1682,7 @@ struct TopListDetailView: View {
             .navigationTitle(beansChartName(topList.name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
         .task { await load() }
     }
 
@@ -1826,7 +1826,7 @@ struct KugouTopListDetailView: View {
             .navigationTitle(beansChartName(topList.name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .beansNavBarBackground()
         .task { await load() }
     }
 
