@@ -604,7 +604,7 @@ struct AccountHubSheet: View {
                 Spacer()
                 Text(auth.isLoggedIn ? "退出" : "登录")
                     .font(BeansFont.appFont(13, .medium))
-                    .foregroundStyle(auth.isLoggedIn ? Color.red : Color.beansAmber)
+                    .foregroundStyle(auth.isLoggedIn ? Color.beansSage : Color.beansAmber)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background { BeansSurface(shape: Capsule()) }
@@ -659,7 +659,7 @@ struct AccountHubSheet: View {
                 Spacer()
                 Text(qqAuth.isLoggedIn ? "退出" : "登录")
                     .font(BeansFont.appFont(13, .medium))
-                    .foregroundStyle(qqAuth.isLoggedIn ? Color.red : Color.beansAmber)
+                    .foregroundStyle(qqAuth.isLoggedIn ? Color.beansSage : Color.beansAmber)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background { BeansSurface(shape: Capsule()) }
@@ -709,7 +709,7 @@ struct AccountHubSheet: View {
                 Spacer()
                 Text(kugouAuth.isLoggedIn ? "退出" : "登录")
                     .font(BeansFont.appFont(13, .medium))
-                    .foregroundStyle(kugouAuth.isLoggedIn ? Color.red : Color.beansAmber)
+                    .foregroundStyle(kugouAuth.isLoggedIn ? Color.beansSage : Color.beansAmber)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background { BeansSurface(shape: Capsule()) }

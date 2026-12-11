@@ -19,10 +19,10 @@ struct MiniPlayerView: View {
     @AppStorage("beans.uiStyle") private var uiStyleRaw = BeansUIStyle.liquid.rawValue
     @AppStorage("beans.showSongVIPBadge") private var showSongVIPBadge = true
 
-    private var coverSize: CGFloat { 36 }
+    private var coverSize: CGFloat { 40 }
     private var controlSize: CGFloat { 32 }
-    private var containerRadius: CGFloat { 18 }
-    private var verticalPadding: CGFloat { 4 }
+    private var containerRadius: CGFloat { 26 }
+    private var verticalPadding: CGFloat { 6 }
 
     /// 二分查找当前播放到的歌词行（歌词按时间升序）
     private var currentLyricLine: LyricLine? {
@@ -54,7 +54,7 @@ struct MiniPlayerView: View {
                         .fill(theme.accent.highlight.opacity(0.32))
                         .frame(width: 42, height: 42)
                         .blur(radius: 9)
-                    CoverImage(url: player.currentSong?.coverURL, size: coverSize, cornerRadius: 7)
+                    CoverImage(url: player.currentSong?.coverURL, size: coverSize, cornerRadius: 10)
                 }
                 .frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 2) {
@@ -69,7 +69,7 @@ struct MiniPlayerView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 1.5)
-                                .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22)))
+                                .background(Capsule().fill(Color(red: 0.380, green: 0.471, blue: 0.624)))
                         }
                         if let source = player.currentPlaybackSource {
                             Text(source.displayName)
@@ -154,7 +154,7 @@ struct MiniPlayerView: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: containerRadius, style: .continuous))
-            .shadow(color: presentation.showsCardSurface ? .black.opacity(0.16) : .clear, radius: 12, y: 6)
+            .shadow(color: presentation.showsCardSurface ? Color(red: 0.45, green: 0.55, blue: 0.72).opacity(0.25) : .clear, radius: 12, y: 6)
             .scaleEffect(showPlayer ? 0.985 : 1)
             .animation(.spring(response: 0.34, dampingFraction: 0.86), value: showPlayer)
         }

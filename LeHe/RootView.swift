@@ -11,7 +11,7 @@ enum RootTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .discover: return "主页"
+        case .discover: return "首页"
         case .search: return "搜索"
         case .library: return "音乐库"
         case .profile: return "我的"
@@ -83,7 +83,7 @@ struct RootView: View {
         let _ = theme.accent
         let rootTabs = TabView(selection: $selection) {
             DiscoverView()
-                .tabItem { Label(tabLabelsVisible ? "主页" : "", systemImage: "house.fill") }
+                .tabItem { Label(tabLabelsVisible ? "首页" : "", systemImage: "house.fill") }
                 .tag(RootTab.discover)
             SearchView()
                 .tabItem { Label(tabLabelsVisible ? "搜索" : "", systemImage: "magnifyingglass") }
@@ -562,13 +562,13 @@ private struct KumoneGlassTabBar: View {
         }
         .frame(height: contentHeight)
         .padding(innerInset)
-        .background { Capsule().fill(.regularMaterial) }
+        .background { Capsule().fill(.ultraThinMaterial) }
         .overlay {
             Capsule()
-                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.08 : 0.20), lineWidth: 0.5)
+                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.8)
         }
         .clipShape(Capsule())
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.26 : 0.12), radius: 12, y: 4)
+        .shadow(color: colorScheme == .dark ? .black.opacity(0.26) : Color(red: 0.45, green: 0.55, blue: 0.72).opacity(0.22), radius: 12, y: 4)
         .padding(.horizontal, 12)
     }
 
@@ -585,7 +585,7 @@ private struct KumoneGlassTabBar: View {
             }
         }
         .foregroundStyle(isSelected
-                         ? AnyShapeStyle(accentIsNativeClean ? Color.red : Color.beansAmber)
+                         ? AnyShapeStyle(Color.beansAmber)
                          : AnyShapeStyle(Color.primary.opacity(0.8)))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
@@ -595,7 +595,7 @@ private struct KumoneGlassTabBar: View {
         Capsule(style: .continuous)
             .fill(colorScheme == .dark
                   ? Color.white.opacity(0.10)
-                  : Color.black.opacity(0.075))
+                  : Color.beansAmber.opacity(0.14))
     }
 
     private func index(for x: CGFloat, cellW: CGFloat, count: Int) -> Int {

@@ -337,7 +337,7 @@ struct SearchView: View {
                 Spacer()
                 Text(currentScopeName)
                     .font(BeansFont.appFont(13, .semibold))
-                    .foregroundStyle(Color(red: 0.93, green: 0.25, blue: 0.22))
+                    .foregroundStyle(Color.beansAmber)
             }
             .padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -388,12 +388,7 @@ struct SearchView: View {
             .padding(.vertical, 9)
             .background {
                 if selected {
-                    Capsule().fill(
-                        LinearGradient(
-                            colors: [Color(red: 0.93, green: 0.22, blue: 0.16), Color(red: 0.80, green: 0.15, blue: 0.12)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                    )
+                    Capsule().fill(LinearGradient.beansAccent)
                 } else {
                     BeansGlass(shape: Capsule())
                 }
@@ -431,12 +426,12 @@ struct SearchView: View {
                 } label: {
                     Text(LocalizedStringKey(type.rawValue))
                         .font(BeansFont.appFont(14, resultType == type ? .semibold : .regular))
-                        .foregroundStyle(resultType == type ? Color(red: 0.93, green: 0.25, blue: 0.22) : Color.beansComment)
+                        .foregroundStyle(resultType == type ? Color.beansAmber : Color.beansComment)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                         .background {
                             if resultType == type {
-                                Capsule().strokeBorder(Color(red: 0.93, green: 0.25, blue: 0.22), lineWidth: 1)
+                                Capsule().strokeBorder(Color.beansAmber, lineWidth: 1)
                             }
                         }
                 }
@@ -721,7 +716,7 @@ struct SearchView: View {
         }
     }
 
-    /// 批量下载按钮（参考设计：粉底红字）
+    /// 批量下载按钮（银蓝灰浅底 + 主题色字）
     private func batchDownloadButton(songs: [Song]) -> some View {
         Button {
             BeansHaptics.tap()
@@ -729,10 +724,10 @@ struct SearchView: View {
         } label: {
             Label("批量下载", systemImage: "arrow.down.circle")
                 .font(BeansFont.appFont(12, .semibold))
-                .foregroundStyle(Color(red: 0.93, green: 0.25, blue: 0.22))
+                .foregroundStyle(Color.beansAmber)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22).opacity(0.12)))
+                .background(Capsule().fill(Color.beansAmber.opacity(0.12)))
         }
         .buttonStyle(.plain)
         .disabled(batchDownloading || songs.isEmpty)
@@ -1347,7 +1342,7 @@ struct SearchErrorView: View {
                         .foregroundStyle(Color.white)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 9)
-                        .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22)))
+                        .background(Capsule().fill(Color.beansAmber))
                 }
                 .buttonStyle(.plain)
             }

@@ -11,13 +11,27 @@ extension UIColor {
         }
     }
 
+    /// 银白玻璃规范（2026-12-12 定版）：浅色银白底，深色中性炭灰，均无紫色
     static let beansBackground = beansDynamic(
-        light: UIColor(red: 0.949, green: 0.949, blue: 0.961, alpha: 1),  // #F2F2F7
-        dark: UIColor(red: 0.039, green: 0.039, blue: 0.047, alpha: 1)    // #0A0A0C
+        light: UIColor(red: 0.937, green: 0.949, blue: 0.969, alpha: 1),  // #EFF2F7 银白
+        dark: UIColor(red: 0.075, green: 0.082, blue: 0.098, alpha: 1)    // #131519 炭灰
     )
     static let beansCard = beansDynamic(
-        light: UIColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1),
-        dark: UIColor(red: 0.110, green: 0.110, blue: 0.118, alpha: 1)    // #1C1C1E
+        light: UIColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.72),
+        dark: UIColor(red: 0.145, green: 0.153, blue: 0.176, alpha: 0.72)
+    )
+    /// 丝绸波纹渐变三段（极淡蓝灰，深色为炭灰微光）
+    static let beansSilkTop = beansDynamic(
+        light: UIColor(red: 0.973, green: 0.980, blue: 0.992, alpha: 1),
+        dark: UIColor(red: 0.106, green: 0.114, blue: 0.137, alpha: 1)
+    )
+    static let beansSilkMid = beansDynamic(
+        light: UIColor(red: 0.910, green: 0.929, blue: 0.961, alpha: 1),
+        dark: UIColor(red: 0.075, green: 0.082, blue: 0.098, alpha: 1)
+    )
+    static let beansSilkBottom = beansDynamic(
+        light: UIColor(red: 0.949, green: 0.961, blue: 0.980, alpha: 1),
+        dark: UIColor(red: 0.051, green: 0.055, blue: 0.067, alpha: 1)
     )
     private static let beansDefaultLabel = beansDynamic(
         light: UIColor(red: 0.0, green: 0.0, blue: 0.0, alpha: 1),
@@ -31,8 +45,8 @@ extension UIColor {
         return beansDefaultLabel
     }
     static let beansSecondary = beansDynamic(
-        light: UIColor(red: 0.424, green: 0.424, blue: 0.439, alpha: 1),  // #6C6C70
-        dark: UIColor(red: 0.596, green: 0.596, blue: 0.624, alpha: 1)    // #98989F
+        light: UIColor(red: 0.420, green: 0.451, blue: 0.502, alpha: 1),  // 蓝灰次文字
+        dark: UIColor(red: 0.620, green: 0.651, blue: 0.702, alpha: 1)
     )
     /// 全局着色（跟随配色主题：浅色用深色调保证对比度，深色用亮色调保证可读性）
     static var beansAmber: UIColor {
@@ -49,8 +63,8 @@ extension UIColor {
     /// 液态玻璃基底填充：修复 `.glassEffect` 配 `Color.clear` 时玻璃无内容可采样、
     /// 渲染成灰糊块/模糊失效的问题（玻璃效果需要一个非透明基底色）。
     static let beansGlassFill = beansDynamic(
-        light: UIColor(white: 0.96, alpha: 0.55),
-        dark: UIColor(white: 0.07, alpha: 0.55)
+        light: UIColor(white: 1.0, alpha: 0.55),
+        dark: UIColor(red: 0.165, green: 0.176, blue: 0.208, alpha: 0.55)
     )
 }
 
@@ -128,11 +142,11 @@ enum BeansWallpaperAppearance: String, CaseIterable, Identifiable {
 // MARK: - 配色主题（多套配色，可在「我的 → 外观」中切换；全局统一生效）
 
 enum BeansAccent: String, CaseIterable, Identifiable {
+    case silver = "银蓝灰"
     case amber = "琥珀暖金"
     case mint = "青碧湖绿"
     case pink = "樱粉"
     case sky = "星蓝"
-    case violet = "罗兰紫"
     case cyber = "赛博青"
     case peach = "蜜桃粉"
     case gold = "鎏金黑"
@@ -143,6 +157,8 @@ enum BeansAccent: String, CaseIterable, Identifiable {
     /// 渐变强调色（播放键 / 进度条 / 玻璃光晕）
     var gradientColors: [Color] {
         switch self {
+        case .silver:
+            return [Color(red: 0.624, green: 0.702, blue: 0.824), Color(red: 0.380, green: 0.471, blue: 0.624)]
         case .amber:
             return [Color(red: 0.949, green: 0.639, blue: 0.235), Color(red: 0.753, green: 0.478, blue: 0.039)]
         case .mint:
@@ -151,8 +167,6 @@ enum BeansAccent: String, CaseIterable, Identifiable {
             return [Color(red: 0.96, green: 0.56, blue: 0.70), Color(red: 0.82, green: 0.37, blue: 0.56)]
         case .sky:
             return [Color(red: 0.39, green: 0.71, blue: 0.96), Color(red: 0.23, green: 0.48, blue: 0.84)]
-        case .violet:
-            return [Color(red: 0.70, green: 0.62, blue: 0.86), Color(red: 0.49, green: 0.34, blue: 0.76)]
         case .cyber:
             return [Color(red: 0.25, green: 0.90, blue: 0.85), Color(red: 0.05, green: 0.55, blue: 0.65)]
         case .peach:
@@ -172,11 +186,11 @@ enum BeansAccent: String, CaseIterable, Identifiable {
     /// 常规着色（图标 / 文字）浅色模式版本：深色调保证浅色背景对比度
     var tintLight: UIColor {
         switch self {
+        case .silver: return UIColor(red: 0.322, green: 0.420, blue: 0.580, alpha: 1)  // 深银蓝灰
         case .amber: return UIColor(red: 0.72, green: 0.44, blue: 0.03, alpha: 1)   // 深琥珀
         case .mint: return UIColor(red: 0.15, green: 0.53, blue: 0.39, alpha: 1)    // 深湖绿
         case .pink: return UIColor(red: 0.78, green: 0.33, blue: 0.53, alpha: 1)    // 深樱粉
         case .sky: return UIColor(red: 0.20, green: 0.48, blue: 0.84, alpha: 1)     // 深星蓝
-        case .violet: return UIColor(red: 0.46, green: 0.34, blue: 0.77, alpha: 1)  // 深罗兰
         case .cyber: return UIColor(red: 0.05, green: 0.48, blue: 0.55, alpha: 1)     // 深赛博青
         case .peach: return UIColor(red: 0.82, green: 0.32, blue: 0.45, alpha: 1)     // 深蜜桃
         case .gold: return UIColor(red: 0.55, green: 0.40, blue: 0.08, alpha: 1)      // 深鎏金
@@ -187,11 +201,11 @@ enum BeansAccent: String, CaseIterable, Identifiable {
     /// 常规着色（图标 / 文字）深色模式版本：亮色调保证深色背景对比度
     var tintDark: UIColor {
         switch self {
+        case .silver: return UIColor(red: 0.663, green: 0.749, blue: 0.882, alpha: 1)
         case .amber: return UIColor(red: 0.96, green: 0.70, blue: 0.35, alpha: 1)
         case .mint: return UIColor(red: 0.45, green: 0.80, blue: 0.64, alpha: 1)
         case .pink: return UIColor(red: 0.97, green: 0.60, blue: 0.74, alpha: 1)
         case .sky: return UIColor(red: 0.45, green: 0.72, blue: 0.98, alpha: 1)
-        case .violet: return UIColor(red: 0.71, green: 0.62, blue: 0.92, alpha: 1)
         case .cyber: return UIColor(red: 0.35, green: 0.95, blue: 0.88, alpha: 1)
         case .peach: return UIColor(red: 1.00, green: 0.68, blue: 0.58, alpha: 1)
         case .gold: return UIColor(red: 0.94, green: 0.80, blue: 0.45, alpha: 1)
@@ -346,7 +360,18 @@ final class ThemeStore: ObservableObject {
     private var wallpapersRestored = false
 
     private init() {
-        accent = BeansAccent(rawValue: UserDefaults.standard.string(forKey: AccentTheme.key) ?? "") ?? .amber
+        // 银白玻璃设计一次性迁移（2026-12-12 定版）：升级后直接看到新设计——
+        // 浅色外观 + 银蓝灰强调色 + 玻璃 UI 风格，并清除旧自定义强调色。
+        // 只执行一次，之后用户在设置里改的任何外观都不会被覆盖。
+        let silverGlassMigrationKey = "beans.design.silverGlass.v1"
+        if !UserDefaults.standard.bool(forKey: silverGlassMigrationKey) {
+            UserDefaults.standard.set(BeansThemeMode.light.rawValue, forKey: "beans.themeMode")
+            UserDefaults.standard.set(BeansAccent.silver.rawValue, forKey: AccentTheme.key)
+            UserDefaults.standard.set(BeansUIStyle.nativeClean.rawValue, forKey: "beans.uiStyle")
+            UserDefaults.standard.set("", forKey: "beans.accent.custom")
+            UserDefaults.standard.set(true, forKey: silverGlassMigrationKey)
+        }
+        accent = BeansAccent(rawValue: UserDefaults.standard.string(forKey: AccentTheme.key) ?? "") ?? .silver
         let savedAccent = UserDefaults.standard.string(forKey: customAccentKey)
         customAccentHex = (savedAccent?.isEmpty ?? true) ? nil : savedAccent
         let legacyBackground = UserDefaults.standard.string(forKey: backgroundKey) ?? ""
@@ -815,14 +840,15 @@ enum AccentTheme {
 // MARK: - 背景氛围渐变（让液态玻璃始终有内容可采样）
 
 extension LinearGradient {
-    /// 暖调咖啡色系背景
+    /// 银白丝绸背景：极淡蓝灰三段渐变斜向流动，深色为炭灰微光
     static let beansBackdrop = LinearGradient(
         colors: [
-            Color(uiColor: .beansBackground),
-            Color(uiColor: .beansBackground).opacity(0.72),
+            Color(uiColor: .beansSilkTop),
+            Color(uiColor: .beansSilkMid),
+            Color(uiColor: .beansSilkBottom),
         ],
-        startPoint: .top,
-        endPoint: .bottom
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
     )
 
     /// 强调色渐变（跟随配色主题）
@@ -844,7 +870,7 @@ struct BeansCardShadowModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.shadow(
-            color: colorScheme == .dark ? .black.opacity(0.35) : .black.opacity(0.08),
+            color: colorScheme == .dark ? .black.opacity(0.35) : Color(red: 0.45, green: 0.55, blue: 0.72).opacity(0.18),
             radius: radius,
             y: y
         )

@@ -653,7 +653,7 @@ struct DiscoverView: View {
             [Color(red: 0.95, green: 0.42, blue: 0.36), Color(red: 0.70, green: 0.18, blue: 0.20)],
             [Color(red: 0.20, green: 0.78, blue: 0.62), Color(red: 0.08, green: 0.52, blue: 0.44)],
             [Color(red: 0.92, green: 0.62, blue: 0.25), Color(red: 0.72, green: 0.38, blue: 0.12)],
-            [Color(red: 0.62, green: 0.45, blue: 0.90), Color(red: 0.40, green: 0.25, blue: 0.68)],
+            [Color(red: 0.55, green: 0.66, blue: 0.85), Color(red: 0.34, green: 0.45, blue: 0.68)],
             [Color(red: 0.30, green: 0.70, blue: 0.85), Color(red: 0.16, green: 0.45, blue: 0.65)]
         ]
         let seed = abs(name.hashValue) % palettes.count
@@ -729,7 +729,7 @@ struct DiscoverView: View {
                         subtitle: "从喜欢的歌开始漫游",
                         icon: "wave.3.right.circle.fill",
                         coverURL: nil,
-                        gradient: [Color(red: 0.16, green: 0.22, blue: 0.42), Color(red: 0.41, green: 0.28, blue: 0.65)],
+                        gradient: [Color(red: 0.16, green: 0.24, blue: 0.42), Color(red: 0.36, green: 0.48, blue: 0.68)],
                         loadingKey: "fm"
                     ) {
                         startPersonalFM()
@@ -771,7 +771,7 @@ struct DiscoverView: View {
                                                 .foregroundStyle(.white)
                                                 .padding(.horizontal, 5)
                                                 .padding(.vertical, 1.5)
-                                                .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22)))
+                                                .background(Capsule().fill(Color(red: 0.380, green: 0.471, blue: 0.624)))
                                                 .padding(6)
                                         }
                                     }

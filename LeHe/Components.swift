@@ -107,9 +107,7 @@ struct GlassBackdrop: View {
         let activeBackgroundColor = theme.customBackground(for: colorScheme) ?? customColor
         let activeBackgroundImage = theme.customBackgroundImage(for: colorScheme)
         ZStack {
-            if uiStyle == .nativeClean, !showCustomBackground || (activeBackgroundImage == nil && activeBackgroundColor == nil) {
-                Color(UIColor.systemBackground)
-            } else if let image = activeBackgroundImage, showCustomBackground {
+            if let image = activeBackgroundImage, showCustomBackground {
                 WallpaperImage(image: image, blurRadius: wallpaperBlur)
                 LinearGradient(colors: wallpaperOverlay, startPoint: .top, endPoint: .bottom)
             } else if showCustomBackground, let activeBackgroundColor {
@@ -120,17 +118,20 @@ struct GlassBackdrop: View {
             } else {
                 LinearGradient.beansBackdrop
             }
-            if uiStyle != .nativeClean {
-                Circle()
-                    .fill(Color.beansAmber.opacity(0.14))
-                    .frame(width: 340, height: 340)
-                    .blur(radius: 100)
+            if !(showCustomBackground && (activeBackgroundImage != nil || activeBackgroundColor != nil)) {
+                // 丝绸波纹光影：两团极淡蓝灰柔光，让玻璃有内容可采样又不抢内容
+                Ellipse()
+                    .fill(Color(red: 0.78, green: 0.85, blue: 0.95).opacity(colorScheme == .dark ? 0.10 : 0.35))
+                    .frame(width: 460, height: 300)
+                    .blur(radius: 90)
                     .offset(x: 150, y: -300)
-                Circle()
-                    .fill(Color.beansSage.opacity(0.12))
-                    .frame(width: 300, height: 300)
-                    .blur(radius: 110)
+                    .rotationEffect(.degrees(-18))
+                Ellipse()
+                    .fill(Color.white.opacity(colorScheme == .dark ? 0.05 : 0.55))
+                    .frame(width: 420, height: 280)
+                    .blur(radius: 100)
                     .offset(x: -160, y: 340)
+                    .rotationEffect(.degrees(14))
             }
         }
         .ignoresSafeArea()
@@ -166,6 +167,7 @@ struct WallpaperImage: View {
 // MARK: - 全局容器（跟随全局 UI 样式）
 
 struct BeansGlass<S: Shape>: View {
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("beans.uiStyle") private var uiStyleRaw = BeansUIStyle.liquid.rawValue
 
     let shape: S
@@ -204,6 +206,12 @@ struct BeansGlass<S: Shape>: View {
                     .fill(Color.beansGlassFill.opacity(0.62))
             }
         }
+        // 银白玻璃细白描边（深色版为低透明度白边）
+        shape
+            .strokeBorder(
+                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
+                lineWidth: 0.8
+            )
     }
 }
 
@@ -227,6 +235,7 @@ struct BeansSurface<S: Shape>: View {
 
 struct GlassCard<Content: View>: View {
     var cornerRadius: CGFloat = 24
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("beans.uiStyle") private var uiStyleRaw = BeansUIStyle.liquid.rawValue
     @ViewBuilder var content: () -> Content
 
@@ -240,14 +249,20 @@ struct GlassCard<Content: View>: View {
 
     private var resolvedCornerRadius: CGFloat {
         if uiStyle == .compact { return min(cornerRadius, 16) }
-        if uiStyle == .nativeClean { return min(cornerRadius, 18) }
-        return cornerRadius
+        return cornerRadius  // 银白玻璃大圆角约 24
     }
 
     private var resolvedPadding: CGFloat {
         if uiStyle == .compact { return 12 }
-        if uiStyle == .nativeClean { return 13 }
         return 16
+    }
+
+    private var glassStroke: some View {
+        RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous)
+            .strokeBorder(
+                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
+                lineWidth: 0.8
+            )
     }
 
     var body: some View {
@@ -258,11 +273,13 @@ struct GlassCard<Content: View>: View {
                         .padding(resolvedPadding)
                         .glassEffect(.clear, in: .rect(cornerRadius: resolvedCornerRadius))
                 }
+                .overlay { glassStroke }
                 .beansCardShadow(radius: 9, y: 3)
             } else {
                 content()
                     .padding(resolvedPadding)
                     .background(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous).fill(.ultraThinMaterial))
+                    .overlay { glassStroke }
                     .clipShape(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                     .beansCardShadow(radius: 9, y: 3)
             }
@@ -274,6 +291,7 @@ struct GlassCard<Content: View>: View {
                         .fill(uiStyle == .compact ? Color.beansGlassFill.opacity(0.72) : Color.clear)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                 }
+                .overlay { glassStroke }
                 .clipShape(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                 .beansCardShadow(radius: 9, y: 3)
         }
@@ -543,7 +561,7 @@ struct CoverImage: View {
     }
 }
 
-// MARK: - 会员标识小标（SVIP 金色 / VIP 红色）
+// MARK: - 会员标识小标（SVIP 金色 / VIP 银蓝灰）
 
 struct VIPBadgeView: View {
     let text: String
@@ -554,7 +572,7 @@ struct VIPBadgeView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 5)
             .padding(.vertical, 1.5)
-            .background(Capsule().fill(text == "SVIP" ? Color(red: 0.85, green: 0.62, blue: 0.18) : Color(red: 0.93, green: 0.25, blue: 0.22)))
+            .background(Capsule().fill(text == "SVIP" ? Color(red: 0.85, green: 0.62, blue: 0.18) : Color(red: 0.380, green: 0.471, blue: 0.624)))
     }
 }
 
@@ -581,10 +599,11 @@ struct GlassIconButton: View {
                 .foregroundStyle(active ? Color.beansAmber : (isNativeClean ? Color.primary : Color.beansLabel))
                 .frame(width: size, height: size)
                 .background {
-                    if isNativeClean && !forceLiquid {
-                        Circle().fill(active ? Color.beansAmber.opacity(0.12) : .clear)
-                    } else {
+                    ZStack {
                         BeansGlass(shape: Circle())
+                        if active {
+                            Circle().fill(Color.beansAmber.opacity(0.14))
+                        }
                     }
                 }
                 .clipShape(Circle())
@@ -627,15 +646,13 @@ struct GlassButton: View {
                         BeansGlass(shape: Capsule(), forceLiquid: true)
                         Capsule().fill(Color.beansAmber.opacity(0.78))
                     }
-                } else if isNativeClean {
-                    Capsule().fill(Color.primary.opacity(0.055))
                 } else {
-                    Capsule().fill(.thinMaterial)
+                    Capsule().fill(.ultraThinMaterial)
                 }
             }
             .overlay {
-                if isNativeClean && !prominent {
-                    Capsule().strokeBorder(Color.primary.opacity(0.075), lineWidth: 0.7)
+                if !prominent {
+                    Capsule().strokeBorder(Color.white.opacity(0.55), lineWidth: 0.8)
                 }
             }
             .clipShape(Capsule())
