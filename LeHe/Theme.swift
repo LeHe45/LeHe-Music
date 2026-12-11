@@ -88,10 +88,10 @@ extension Color {
     /// 压在白玻璃上几乎隐形（GitHub 链接/图标看不见的真因）。
     static var beansHighlight: Color {
         if let custom = ThemeStore.shared.customAccentHex, let c = UIColor(hex: custom) {
-            return Color(uiColor: beansDynamic(light: c.shaded(0.25), dark: c))
+            return Color(uiColor: UIColor.beansDynamic(light: c.shaded(0.25), dark: c))
         }
         let accent = ThemeStore.shared.accent
-        return Color(uiColor: beansDynamic(light: accent.tintLight, dark: accent.tintDark))
+        return Color(uiColor: UIColor.beansDynamic(light: accent.tintLight, dark: accent.tintDark))
     }
 }
 
