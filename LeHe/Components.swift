@@ -208,7 +208,7 @@ struct BeansGlass<S: Shape>: View {
         }
         // 银白玻璃细白描边（深色版为低透明度白边）
         shape
-            .strokeBorder(
+            .stroke(
                 Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
                 lineWidth: 0.8
             )
