@@ -1939,7 +1939,9 @@ final class KugouMusicAPI {
         normalized["album_id"] = raw["AlbumID"] ?? raw["album_id"]
         normalized["duration"] = raw["Duration"] ?? raw["duration"] ?? raw["timeLen"] ?? raw["timelength"]
         normalized["album_sizable_cover"] = raw["Image"] ?? raw["ImageUrl"] ?? raw["AlbumImg"] ?? raw["album_sizable_cover"]
-        normalized["pay_type"] = raw["PayType"] ?? raw["Privilege"] ?? raw["pay_type"]
+        // pay_type 只认 PayType 本身：Privilege 是权限等级不是付费类型，
+        // 拿它冒充 pay_type 会让免费歌整列误挂 VIP。
+        normalized["pay_type"] = raw["PayType"] ?? raw["pay_type"]
         normalized["feetype"] = raw["FeeType"] ?? raw["feetype"]
         normalized["privilege"] = raw["Privilege"] ?? raw["privilege"]
         normalized["pay_type_320"] = raw["PayType320"] ?? raw["pay_type_320"]
@@ -2129,9 +2131,12 @@ final class KugouMusicAPI {
     }
 
     private static func kugouVIPFee(_ raw: [String: Any]) -> Int {
+        // 只看顶层字段，绝不递归：搜索结果的 Grp[] 是同歌的其他版本，
+        // 递归扫描会把备选付费版本的 PayType 污染到顶层免费歌上，
+        // 造成整列误挂 VIP（邓丽君实测复现）。顶层 PayType=3 为付费、0 为免费。
         let explicitKeys: Set<String> = [
-            "fee", "feetype", "fee_type", "pay_type", "paytype", "paytype320",
-            "pay_type_320", "pay_type_sq", "media_pay_type", "needpay", "need_pay"
+            "fee", "feetype", "fee_type", "pay_type", "paytype",
+            "media_pay_type", "needpay", "need_pay"
         ]
         let boolKeys: Set<String> = [
             "vip", "isvip", "is_vip", "onlyvipplayable", "only_vip_playable",
@@ -2140,33 +2145,25 @@ final class KugouMusicAPI {
         var explicit = 0
         var privilege = 0
         var flag = false
-        func walk(_ value: Any) {
-            if let dict = value as? [String: Any] {
-                for (key, child) in dict {
-                    let normalized = key
-                        .replacingOccurrences(of: "_", with: "")
-                        .replacingOccurrences(of: "-", with: "")
-                        .lowercased()
-                    let lower = key.lowercased()
-                    if explicitKeys.contains(lower) || explicitKeys.contains(normalized) {
-                        explicit = max(explicit, int(child))
-                    }
-                    if lower == "privilege" || lower == "media_privilege" || lower == "320privilege" || lower == "sqprivilege" {
-                        privilege = max(privilege, int(child))
-                    }
-                    if boolKeys.contains(lower) || boolKeys.contains(normalized) {
-                        if let bool = child as? Bool, bool { flag = true }
-                        if int(child) > 0 { flag = true }
-                        let text = string(child).lowercased()
-                        if text == "true" || text.contains("vip") || text.contains("会员") { flag = true }
-                    }
-                    walk(child)
-                }
-            } else if let array = value as? [Any] {
-                array.forEach(walk)
+        for (key, child) in raw {
+            let normalized = key
+                .replacingOccurrences(of: "_", with: "")
+                .replacingOccurrences(of: "-", with: "")
+                .lowercased()
+            let lower = key.lowercased()
+            if explicitKeys.contains(lower) || explicitKeys.contains(normalized) {
+                explicit = max(explicit, int(child))
+            }
+            if lower == "privilege" || lower == "media_privilege" {
+                privilege = max(privilege, int(child))
+            }
+            if boolKeys.contains(lower) || boolKeys.contains(normalized) {
+                if let bool = child as? Bool, bool { flag = true }
+                if int(child) > 0 { flag = true }
+                let text = string(child).lowercased()
+                if text == "true" || text.contains("vip") || text.contains("会员") { flag = true }
             }
         }
-        walk(raw)
         if explicit > 0 { return explicit }
         if privilege >= 9 { return 1 }
         if flag { return 1 }

@@ -87,7 +87,7 @@ struct ProfileView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("我的")
-                    .font(BeansFont.appFont(30, .bold))
+                    .font(BeansFont.appFont(26, .bold))
                     .foregroundStyle(Color.beansLabel)
             Text(isEnglish ? "\(displayPlatformSummary) account and appearance settings" : "\(platformPrefs.summaryText) 账号与外观设置")
                     .font(BeansFont.appFont(13))
@@ -115,7 +115,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center) {
                 Text("我的")
-                    .font(BeansFont.appFont(38, .bold))
+                    .font(BeansFont.appFont(30, .bold))
                     .foregroundStyle(Color.beansLabel)
                 Spacer(minLength: 12)
                 if !homeHeaderHideSort {
@@ -237,7 +237,7 @@ struct ProfileView: View {
                                 .foregroundStyle(Color.beansComment)
                         }
                     }
-                    .frame(width: 64, height: 64)
+                    .frame(width: 56, height: 56)
                     .clipShape(Circle())
                     .background(Color.beansGlassFill, in: Circle())
 
@@ -445,7 +445,7 @@ struct CommunityQRSheet: View {
                         }
                         .padding(.horizontal, 24)
                     Text("扫码加入交流群")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                     Text("如二维码过期，可在 GitHub 或更新说明中获取最新入口")
                         .font(BeansFont.appFont(11))
@@ -460,6 +460,8 @@ struct CommunityQRSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                        .font(BeansFont.appFont(15, .semibold))
+                        .foregroundStyle(Color.beansLabel)
                 }
             }
         }
@@ -521,6 +523,8 @@ struct AccountHubSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                        .font(BeansFont.appFont(15, .semibold))
+                        .foregroundStyle(Color.beansLabel)
                 }
             }
         }
@@ -582,7 +586,7 @@ struct AccountHubSheet: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("网易云音乐")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                     HStack(spacing: 6) {
                         Group {
@@ -637,7 +641,7 @@ struct AccountHubSheet: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("QQ 音乐")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                     HStack(spacing: 6) {
                         Group {
@@ -687,7 +691,7 @@ struct AccountHubSheet: View {
                     .shadow(color: Color(red: 0.08, green: 0.43, blue: 1.0).opacity(0.22), radius: 10, y: 4)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("酷狗音乐")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                     HStack(spacing: 6) {
                         Group {
@@ -901,7 +905,7 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(systemName: "waveform")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.beansAmber)
+                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(beansLocalized("播放音质", "Playback quality"))
@@ -963,7 +967,7 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.beansAmber)
+                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(beansLocalized("播放来源", "Playback source"))
@@ -1082,7 +1086,7 @@ struct SettingsView: View {
                 HStack(spacing: 9) {
                     Image(systemName: "wifi")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(beansLocalized("按网络区分音质", "Quality by network"))
@@ -1249,7 +1253,7 @@ struct SettingsView: View {
             ZStack {
                 GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
                         themeSection
                         playbackSection
                         equalizerSection
@@ -1257,8 +1261,8 @@ struct SettingsView: View {
                         feedbackSection
                         cacheCleanupSection
                         runtimeSection
-                        aboutSection
                         logSection
+                        aboutSection
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -1273,6 +1277,8 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                        .font(BeansFont.appFont(15, .semibold))
+                        .foregroundStyle(Color.beansLabel)
                 }
             }
         }
@@ -1450,11 +1456,11 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "checklist")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("平台显示")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                     }
                     Spacer()
@@ -1463,7 +1469,7 @@ struct SettingsView: View {
                         .foregroundStyle(Color.beansComment.opacity(0.6))
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 13)
+                .padding(.vertical, 10)
                 .background {
                     BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
@@ -1495,10 +1501,10 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "paintpalette.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("主题模式")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Image(systemName: appearanceExpanded ? "chevron.up" : "chevron.down")
@@ -1506,7 +1512,7 @@ struct SettingsView: View {
                         .foregroundStyle(Color.beansComment.opacity(0.6))
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 13)
+                .padding(.vertical, 10)
                 .background {
                                         BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
@@ -1536,11 +1542,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "rectangle.3.group")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("底栏显示文字")
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                         }
                     }
@@ -1552,11 +1558,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("显示歌曲 VIP 图标")
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                         }
                     }
@@ -1578,10 +1584,10 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "square.stack.3d.up.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text("全局 UI 样式")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                         Spacer()
                     }
@@ -1601,10 +1607,10 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "eyedropper.halffull")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("自定义强调色")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     ColorPicker("", selection: Binding(
@@ -1637,10 +1643,10 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "photo.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text(beansLocalized("主页背景色", "Home Background Color"))
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                         Spacer()
                     }
@@ -1654,10 +1660,10 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "circle.lefthalf.filled")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text(beansLocalized("背景颜色", "Background Color"))
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                         Spacer()
                         ColorPicker("", selection: Binding(
@@ -1670,19 +1676,19 @@ struct SettingsView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Button {
                             showWallpaperPicker = true
                         } label: {
                             HStack(spacing: 8) {
                                 Text("上传壁纸（可多张）")
-                                    .font(BeansFont.appFont(15))
+                                    .font(BeansFont.appFont(14))
                                     .foregroundStyle(Color.beansLabel)
                                 Spacer()
                                 Image(systemName: "plus.circle.fill")
                                     .font(.system(size: 22))
-                                    .foregroundStyle(Color.beansAmber)
+                                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             }
                         }
                         .buttonStyle(.plain)
@@ -1732,7 +1738,7 @@ struct SettingsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "square.grid.2x2.fill")
                             .font(.system(size: 12))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         Text(LocalizedStringKey("同步到搜索 / 音乐库 / 我的"))
                             .font(BeansFont.appFont(13))
                             .foregroundStyle(Color.beansLabel)
@@ -1764,10 +1770,10 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "text.quote")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("注释文字颜色")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     ColorPicker("", selection: Binding(
@@ -1804,10 +1810,10 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "house.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("主文字颜色")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     ColorPicker("", selection: Binding(
@@ -1850,10 +1856,10 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "text.badge.star")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text("主页问候文字")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                         Spacer()
                         ColorPicker("", selection: Binding(
@@ -1866,10 +1872,10 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "drop.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text("主页壁纸模糊度")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                         Spacer()
                         Text("\(Int(homeWallpaperBlur))")
@@ -1879,7 +1885,7 @@ struct SettingsView: View {
                     Slider(value: $homeWallpaperBlur, in: 0...30, step: 1)
                         .tint(Color.beansAmber)
                     TextEditor(text: $homeGreetingText)
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .frame(minHeight: 88, maxHeight: 180)
                         .padding(6)
                         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -1929,7 +1935,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Image(systemName: "textformat")
-                                .foregroundStyle(Color.beansAmber)
+                                .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             Text("问候语专属字体")
                             Spacer()
                             Text(LocalizedStringKey(homeGreetingFontName.isEmpty ? "跟随全局" : "已设置"))
@@ -2054,10 +2060,10 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "textformat")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("全局字体")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Text(FontManager.installedFontName ?? "系统默认")
@@ -2110,11 +2116,11 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.beansAmber)
+                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(beansLocalized("均衡器", "Equalizer"))
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Text(beansLocalized("调节低音、人声与高音", "Adjust bass, vocals, and treble"))
                         .font(BeansFont.appFont(11))
@@ -2129,7 +2135,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.beansComment.opacity(0.6))
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 10)
             .background {
                 BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
@@ -2149,11 +2155,11 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "play.circle.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("播放设置")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                     }
                     Spacer()
@@ -2162,7 +2168,7 @@ struct SettingsView: View {
                         .foregroundStyle(Color.beansComment.opacity(0.6))
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 13)
+                .padding(.vertical, 10)
                 .background {
                     BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
@@ -2176,11 +2182,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("与其他音频同时播放")
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                         }
                     }
@@ -2196,17 +2202,17 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "speedometer")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("120Hz 高刷新")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                     }
                     Spacer()
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 17))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                 }
                 .onAppear {
                     enableHighRefresh = true
@@ -2219,11 +2225,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "play.square.stack.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(beansLocalized("启动时自动播放上次歌曲", "Auto-play the last song on launch"))
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                             Text(beansLocalized("打开软件后自动恢复上次未播放完的歌曲", "Automatically resume the last unfinished song when the app starts."))
                                 .font(BeansFont.appFont(11))
@@ -2248,11 +2254,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "arrow.left.arrow.right")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(AutoSwitchPlatformOnFailure.displayName)
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                             Text(AutoSwitchPlatformOnFailure.hint)
                                 .font(BeansFont.appFont(11))
@@ -2273,10 +2279,10 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "iphone.radiowaves.left.and.right")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text(beansLocalized("触感反馈", "Haptic Feedback"))
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                     }
                 }
@@ -2289,11 +2295,11 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "bell.badge.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(beansLocalized("第三方播放会员歌提醒", "VIP song notice for third-party playback"))
-                                .font(BeansFont.appFont(15))
+                                .font(BeansFont.appFont(14))
                                 .foregroundStyle(Color.beansLabel)
                         }
                     }
@@ -2304,7 +2310,7 @@ struct SettingsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "shippingbox.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     Text(beansLocalized("第三方音源", "Third-party Sources"))
                         .font(BeansFont.appFont(13, .semibold))
                         .foregroundStyle(Color.beansLabel)
@@ -2334,7 +2340,7 @@ struct SettingsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .frame(width: 28)
                         Text(thirdPartyAudioQualityTitle)
                             .font(BeansFont.appFont(13, .semibold))
@@ -2420,7 +2426,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.beansHighlight)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(isEnglish ? "About LeHe Music" : "关于 LeHe Music")
-                        .font(BeansFont.appFont(16, .bold))
+                        .font(BeansFont.appFont(15, .bold))
                         .foregroundStyle(Color.beansLabel)
                     Text(appVersionText)
                         .font(BeansFont.appFont(11))
@@ -2661,10 +2667,10 @@ struct SettingsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "heart.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("自愿赞助")
-                            .font(BeansFont.appFont(16, .bold))
+                            .font(BeansFont.appFont(15, .bold))
                             .foregroundStyle(Color.beansLabel)
                         Text(donationExpanded ? "点击收起赞助信息" : "点击展开赞助信息")
                             .font(BeansFont.appFont(11))
@@ -2705,7 +2711,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("赞助人员")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Text("按金额排序")
@@ -2807,7 +2813,7 @@ struct SettingsView: View {
                         .font(.system(size: 22))
                         .foregroundStyle(Color.beansHighlight)
                     Text("正在下载新版 IPA")
-                        .font(BeansFont.appFont(15, .semibold))
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
                 }
                 if ipaDownloader.progress >= 0 {
@@ -2858,10 +2864,10 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("更新日志")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Text("v\(ChangelogStore.currentVersion)")
@@ -2890,14 +2896,15 @@ struct SettingsView: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "externaldrive.fill")
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("备份与恢复")
-                            .font(BeansFont.appFont(15))
+                            .font(BeansFont.appFont(14))
                             .foregroundStyle(Color.beansLabel)
                     }
                     Spacer()
                     Image(systemName: backupExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.beansComment)
                 }
                 .padding(14)
@@ -3133,11 +3140,11 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "iphone.gen3")
                     .font(.system(size: 14))
-                    .foregroundStyle(Color.beansAmber)
+                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("低系统悬浮底栏")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Text("仅 iOS 26 以下生效，用来模拟高系统悬浮底栏")
                         .font(BeansFont.appFont(11))
@@ -3273,11 +3280,11 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.bubble.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(Color.beansAmber)
+                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("问题反馈")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Text("在 GitHub 提交问题与建议")
                         .font(BeansFont.appFont(11))
@@ -3312,10 +3319,10 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "externaldrive.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("缓存清理")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Text(AppCacheCleanup.formatted(cacheSnapshot.totalDiskBytes))
@@ -3428,10 +3435,10 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "iphone")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.beansAmber)
+                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                         .frame(width: 28)
                     Text("运行环境")
-                        .font(BeansFont.appFont(15))
+                        .font(BeansFont.appFont(14))
                         .foregroundStyle(Color.beansLabel)
                     Spacer()
                     Image(systemName: runtimeExpanded ? "chevron.up" : "chevron.down")
@@ -3520,7 +3527,7 @@ struct SettingsView: View {
                     if isActive {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
                             .background { BeansSurface(shape: Circle()) }
                             .padding(5)
                     }
@@ -3604,6 +3611,8 @@ struct EqualizerSettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(beansLocalized("完成", "Done")) { dismiss() }
+                        .font(BeansFont.appFont(15, .semibold))
+                        .foregroundStyle(Color.beansLabel)
                 }
             }
             .alert(
@@ -3639,7 +3648,7 @@ struct EqualizerSettingsView: View {
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(beansLocalized("启用均衡器", "Enable Equalizer"))
-                            .font(BeansFont.appFont(15, .semibold))
+                            .font(BeansFont.appFont(14, .semibold))
                             .foregroundStyle(Color.beansLabel)
                         Text(beansLocalized("播放时实时应用当前调节", "Apply the current tuning while playing"))
                             .font(BeansFont.appFont(11))

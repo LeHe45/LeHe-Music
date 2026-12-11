@@ -79,7 +79,7 @@ struct PlaylistView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: isNativeClean ? 18 : 14) {
-                CoverImage(url: playlist.coverURL, size: 96, cornerRadius: 18)
+                CoverImage(url: playlist.coverURL, size: 72, cornerRadius: 14)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(playlist.name)
                         .font(BeansFont.appFont(18, .bold))

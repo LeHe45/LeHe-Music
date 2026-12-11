@@ -115,7 +115,7 @@ struct DiscoverView: View {
             ScrollView {
                 if !homeRenderingPaused {
                     ScrollViewReader { proxy in
-                    VStack(alignment: .leading, spacing: isNativeClean ? 34 : 26) {
+                    VStack(alignment: .leading, spacing: 20) {
                         header
                         // 首页平台切换常驻显示（网易云 / QQ音乐 / 酷狗音乐），点开首页就能切换，
                         // 不再靠隐藏的长按手势。
@@ -147,8 +147,8 @@ struct DiscoverView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, isNativeClean ? 24 : 16)
-                    .padding(.top, isNativeClean ? 32 : 8)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
                     .padding(.bottom, 190)
                     .frame(maxWidth: 860)
                     .frame(maxWidth: .infinity)
@@ -272,7 +272,7 @@ struct DiscoverView: View {
                                     Text(verbatim: line)
                                 }
                             }
-                            .font(BeansFont.greetingFont(isNativeClean ? max(42, greetingLineSize(index)) : greetingLineSize(index), .bold))
+                            .font(BeansFont.greetingFont(isNativeClean ? max(30, greetingLineSize(index)) : greetingLineSize(index), .bold))
                             .foregroundStyle(greetingLineStyle(index))
                                     .overlay(alignment: .bottomLeading) {
                                         if homeGreetingUnderline {
@@ -499,7 +499,7 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "排行榜")
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 16) {
+                LazyHStack(spacing: 12) {
                     if source == .netease {
                         ForEach(Array(neteaseTopLists.prefix(min(visibleRankCount, 10)).enumerated()), id: \.element.id) { index, topList in
                             nativeRankCard(index: index, name: beansChartName(topList.name), subtitle: beansChartSubtitle(topList.updateFrequency), coverURL: topList.coverURL) {
@@ -535,30 +535,33 @@ struct DiscoverView: View {
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
-                    CoverImage(url: coverURL, size: 148, cornerRadius: 10)
+                    // 榜单封面图本身常带紫色渐变（平台素材），降饱和+银蓝灰罩压住，
+                    // 符合无紫色主色规范；榜单名文字仍可读。
+                    CoverImage(url: coverURL, size: 112, cornerRadius: 10)
+                        .saturation(0.45)
                     LinearGradient(
-                        colors: [.black.opacity(0.08), .black.opacity(0.68)],
+                        colors: [Color(red: 0.45, green: 0.56, blue: 0.70).opacity(0.18), .black.opacity(0.55)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                     Image(systemName: "waveform")
-                        .font(.system(size: 58, weight: .bold))
+                        .font(.system(size: 42, weight: .bold))
                         .foregroundStyle(.white.opacity(0.18))
                         .offset(x: 24, y: -16)
                 }
-                .frame(width: 148, height: 148)
+                .frame(width: 112, height: 112)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Text(name)
                     .font(BeansFont.appFont(15, .bold))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
-                    .frame(width: 148, alignment: .leading)
+                    .frame(width: 112, alignment: .leading)
                 Text(subtitle)
                     .font(BeansFont.appFont(12, .medium))
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
-            .frame(width: 148, alignment: .leading)
+            .frame(width: 112, alignment: .leading)
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.96))
     }
@@ -624,7 +627,7 @@ struct DiscoverView: View {
                     .font(BeansFont.appFont(16, .bold, .rounded))
                     .foregroundStyle(index < 3 ? Color.beansAmber : Color.beansComment)
                     .frame(width: 24)
-                CoverImage(url: coverURL, size: 52, cornerRadius: 12)
+                CoverImage(url: coverURL, size: 44, cornerRadius: 10)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name)
                         .font(BeansFont.appFont(15, .semibold))
@@ -648,13 +651,14 @@ struct DiscoverView: View {
 
     /// QQ 峰尖榜占位渐变（保留备用）
     private func qqRankGradient(_ name: String) -> LinearGradient {
+        // 银蓝灰/中性低饱和色板，无紫色（视觉规范）
         let palettes: [[Color]] = [
-            [Color(red: 0.35, green: 0.55, blue: 0.95), Color(red: 0.20, green: 0.30, blue: 0.65)],
-            [Color(red: 0.95, green: 0.42, blue: 0.36), Color(red: 0.70, green: 0.18, blue: 0.20)],
-            [Color(red: 0.20, green: 0.78, blue: 0.62), Color(red: 0.08, green: 0.52, blue: 0.44)],
-            [Color(red: 0.92, green: 0.62, blue: 0.25), Color(red: 0.72, green: 0.38, blue: 0.12)],
-            [Color(red: 0.55, green: 0.66, blue: 0.85), Color(red: 0.34, green: 0.45, blue: 0.68)],
-            [Color(red: 0.30, green: 0.70, blue: 0.85), Color(red: 0.16, green: 0.45, blue: 0.65)]
+            [Color(red: 0.45, green: 0.56, blue: 0.70), Color(red: 0.32, green: 0.42, blue: 0.56)],
+            [Color(red: 0.58, green: 0.50, blue: 0.46), Color(red: 0.44, green: 0.38, blue: 0.36)],
+            [Color(red: 0.42, green: 0.58, blue: 0.52), Color(red: 0.30, green: 0.46, blue: 0.42)],
+            [Color(red: 0.62, green: 0.54, blue: 0.42), Color(red: 0.48, green: 0.42, blue: 0.34)],
+            [Color(red: 0.52, green: 0.60, blue: 0.72), Color(red: 0.38, green: 0.46, blue: 0.60)],
+            [Color(red: 0.40, green: 0.56, blue: 0.64), Color(red: 0.28, green: 0.42, blue: 0.52)]
         ]
         let seed = abs(name.hashValue) % palettes.count
         return LinearGradient(colors: palettes[seed], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -677,13 +681,13 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "推荐")
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
+                LazyHStack(spacing: 12) {
                     neteaseRecommendationCard(
                         title: "每日推荐",
                         subtitle: dailyRecommendationSubtitle,
                         icon: "calendar",
                         coverURL: dailySongs.first?.coverURL,
-                        gradient: [Color(red: 0.95, green: 0.36, blue: 0.28), Color(red: 0.96, green: 0.68, blue: 0.30)],
+                        gradient: [Color(red: 0.55, green: 0.48, blue: 0.42), Color(red: 0.42, green: 0.44, blue: 0.48)],
                         loadingKey: nil
                     ) {
                         BeansHaptics.tap()
@@ -695,7 +699,7 @@ struct DiscoverView: View {
                         subtitle: "从喜欢的歌开始漫游",
                         icon: "wave.3.right.circle.fill",
                         coverURL: nil,
-                        gradient: [Color(red: 0.08, green: 0.46, blue: 0.82), Color(red: 0.18, green: 0.72, blue: 0.72)],
+                        gradient: [Color(red: 0.38, green: 0.50, blue: 0.64), Color(red: 0.45, green: 0.58, blue: 0.60)],
                         loadingKey: "kugouFM"
                     ) {
                         startKugouPersonalFM()
@@ -711,13 +715,13 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "推荐")
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
+                LazyHStack(spacing: 12) {
                     neteaseRecommendationCard(
                         title: "每日推荐",
                         subtitle: dailyRecommendationSubtitle,
                         icon: "calendar",
                         coverURL: dailySongs.first?.coverURL,
-                        gradient: [Color(red: 0.95, green: 0.36, blue: 0.28), Color(red: 0.96, green: 0.68, blue: 0.30)],
+                        gradient: [Color(red: 0.55, green: 0.48, blue: 0.42), Color(red: 0.42, green: 0.44, blue: 0.48)],
                         loadingKey: nil
                     ) {
                         BeansHaptics.tap()
@@ -740,7 +744,7 @@ struct DiscoverView: View {
                         subtitle: "你的红心歌曲和相似推荐",
                         icon: "heart.circle.fill",
                         coverURL: nil,
-                        gradient: [Color(red: 0.84, green: 0.16, blue: 0.38), Color(red: 0.98, green: 0.43, blue: 0.35)],
+                        gradient: [Color(red: 0.58, green: 0.44, blue: 0.44), Color(red: 0.66, green: 0.52, blue: 0.46)],
                         loadingKey: "heartbeat"
                     ) {
                         startHeartbeatMode()
@@ -763,7 +767,7 @@ struct DiscoverView: View {
                             player.play(songs: dailySongs, startAt: index)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                CoverImage(url: song.coverURL, size: isNativeClean ? 156 : 108, cornerRadius: isNativeClean ? 14 : 16)
+                                CoverImage(url: song.coverURL, size: 112, cornerRadius: 14)
                                     .overlay(alignment: .topLeading) {
                                     if showSongVIPBadge, song.isVIP {
                                             Text("VIP")
@@ -782,13 +786,13 @@ struct DiscoverView: View {
                                     .font(BeansFont.appFont(12, .medium))
                                 .foregroundStyle(Color.beansLabel)
                                 .lineLimit(1)
-                                .font(BeansFont.appFont(isNativeClean ? 15 : 12, isNativeClean ? .bold : .medium))
-                                .frame(width: isNativeClean ? 156 : 108, alignment: .leading)
+                                .font(BeansFont.appFont(13, .medium))
+                                .frame(width: 112, alignment: .leading)
                                 Text(song.artists.isEmpty ? song.album : song.artists)
                                     .font(BeansFont.appFont(10))
                                     .foregroundStyle(Color.beansComment)
                                     .lineLimit(1)
-                                    .frame(width: isNativeClean ? 156 : 108, alignment: .leading)
+                                    .frame(width: 112, alignment: .leading)
                             }
                         }
                         .buttonStyle(GlassPressButtonStyle(scale: 0.94))
@@ -804,7 +808,7 @@ struct DiscoverView: View {
                                 .font(BeansFont.appFont(11, .semibold))
                         }
                         .foregroundStyle(Color.beansLabel)
-                        .frame(width: isNativeClean ? 58 : 56, height: isNativeClean ? 96 : 84)
+                        .frame(width: 52, height: 80)
                         .background { BeansGlass(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.94))
@@ -835,7 +839,7 @@ struct DiscoverView: View {
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
                 if let coverURL {
-                    CoverImage(url: coverURL, size: isNativeClean ? 184 : 168, cornerRadius: isNativeClean ? 16 : 18)
+                    CoverImage(url: coverURL, size: 152, cornerRadius: 16)
                         .overlay {
                             LinearGradient(
                                 colors: [.black.opacity(0.05), .black.opacity(0.62)],
@@ -844,18 +848,18 @@ struct DiscoverView: View {
                             )
                         }
                 } else {
-                    RoundedRectangle(cornerRadius: isNativeClean ? 16 : 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
                         .overlay(alignment: .topTrailing) {
                             Circle()
                                 .fill(.white.opacity(0.16))
-                                .frame(width: 92, height: 92)
+                                .frame(width: 64, height: 64)
                                 .blur(radius: 3)
                                 .offset(x: 24, y: -26)
                         }
                         .overlay(alignment: .center) {
                             Image(systemName: icon)
-                                .font(.system(size: 46, weight: .semibold))
+                                .font(.system(size: 34, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.32))
                                 .offset(x: 34, y: -18)
                         }
@@ -874,7 +878,7 @@ struct DiscoverView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     Spacer(minLength: 0)
                     Text(LocalizedStringKey(title))
-                        .font(BeansFont.appFont(isNativeClean ? 20 : 18, .bold))
+                        .font(BeansFont.appFont(17, .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(subtitle)
@@ -883,12 +887,12 @@ struct DiscoverView: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.82)
                 }
-                .padding(14)
+                .padding(12)
             }
-            .frame(width: isNativeClean ? 184 : 168, height: isNativeClean ? 184 : 168)
-            .clipShape(RoundedRectangle(cornerRadius: isNativeClean ? 16 : 18, style: .continuous))
+            .frame(width: 152, height: 96)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .shadow(color: Color.black.opacity(isNativeClean ? 0.06 : 0.12), radius: 16, x: 0, y: 8)
-            .contentShape(RoundedRectangle(cornerRadius: isNativeClean ? 16 : 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.95))
         .disabled(loadingKey != nil && recommendationActionLoading != nil)
@@ -1012,28 +1016,28 @@ struct DiscoverView: View {
                 EmptyStateView(icon: "music.note.list", text: playlistEmptyText)
             } else if isNativeClean && !playlistsExpanded {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16) {
+                    LazyHStack(spacing: 12) {
                         ForEach(visiblePersonalizedPlaylists, id: \.id) { (playlist: Playlist) in
                             Button {
                                 BeansHaptics.tap()
                                 openRoute(DiscoverRoute.playlist(playlist))
                             } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    CoverImage(url: playlist.coverURL, size: 166, cornerRadius: 16)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    CoverImage(url: playlist.coverURL, size: 112, cornerRadius: 14)
                                     Text(playlist.name)
-                                        .font(BeansFont.appFont(15, .bold))
+                                        .font(BeansFont.appFont(13, .semibold))
                                         .foregroundStyle(Color.primary)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                        .frame(width: 166, alignment: .leading)
+                                        .frame(width: 112, alignment: .leading)
                                     if playlist.trackCount > 0 {
                                         Text(beansSongCountText(playlist.trackCount))
-                                            .font(BeansFont.appFont(12, .medium))
+                                            .font(BeansFont.appFont(11, .medium))
                                             .foregroundStyle(Color.secondary)
                                             .lineLimit(1)
                                     }
                                 }
-                                .frame(width: 166, alignment: .leading)
+                                .frame(width: 112, alignment: .leading)
                             }
                             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
                         }
@@ -1041,13 +1045,13 @@ struct DiscoverView: View {
                     .padding(.vertical, 2)
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(visiblePersonalizedPlaylists) { playlist in
                         Button {
                             openRoute(DiscoverRoute.playlist(playlist))
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                CoverImage(url: playlist.coverURL, size: 144, cornerRadius: 18)
+                                CoverImage(url: playlist.coverURL, size: 100, cornerRadius: 14)
                                     .frame(maxWidth: .infinity)
                                 Text(playlist.name)
                                     .font(BeansFont.appFont(12, .medium))
@@ -1055,7 +1059,7 @@ struct DiscoverView: View {
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
-                            .padding(8)
+                            .padding(5)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background {
                                 if isNativeClean {
@@ -1405,6 +1409,7 @@ struct QQTopListDetailView: View {
             .navigationTitle(beansChartName(name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
         .task { await load() }
     }
 
@@ -1515,6 +1520,7 @@ struct QQPlaylistSongsSheet: View {
             .navigationTitle(playlist.name)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索歌单内歌曲", "Search playlist songs"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
         .task { await load() }
     }
 
@@ -1597,6 +1603,7 @@ struct DailySongsSheet: View {
             .navigationTitle("今日推荐")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索每日推荐", "Search daily recommendations"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
     }
 
     private var filteredSongs: [Song] {
@@ -1675,12 +1682,13 @@ struct TopListDetailView: View {
             .navigationTitle(beansChartName(topList.name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
         .task { await load() }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            CoverImage(url: topList.coverURL, size: 88, cornerRadius: 8)
+            CoverImage(url: topList.coverURL, size: 72, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 6) {
                 Text(beansChartName(topList.name))
                     .font(BeansFont.appFont(18, .bold))
@@ -1818,12 +1826,13 @@ struct KugouTopListDetailView: View {
             .navigationTitle(beansChartName(topList.name))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: beansLocalized("搜索榜单歌曲", "Search chart songs"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
         .task { await load() }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            CoverImage(url: topList.coverURL, size: 88, cornerRadius: 8)
+            CoverImage(url: topList.coverURL, size: 72, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 6) {
                 Text(beansChartName(topList.name))
                     .font(BeansFont.appFont(18, .bold))

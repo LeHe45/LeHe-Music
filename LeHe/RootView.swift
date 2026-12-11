@@ -562,7 +562,8 @@ private struct KumoneGlassTabBar: View {
         }
         .frame(height: contentHeight)
         .padding(innerInset)
-        .background { Capsule().fill(.ultraThinMaterial) }
+        .background { Capsule().fill(.regularMaterial) }
+        .background { Capsule().fill(Color.beansCard.opacity(0.45)) }
         .overlay {
             Capsule()
                 .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.8)
@@ -804,8 +805,8 @@ struct TabBarAppearanceConfigurator: UIViewControllerRepresentable {
         let appearance = UITabBarAppearance()
         appearance.configureWithTransparentBackground()
         // 超薄材质模糊：与迷你播放器一致的清透玻璃透明度
-        appearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterial)
-        appearance.backgroundColor = .clear
+        appearance.backgroundEffect = UIBlurEffect(style: .systemMaterial)
+        appearance.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.45)
         appearance.shadowColor = .clear
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance

@@ -96,7 +96,7 @@ struct LocalMusicSection: View {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .fill(LinearGradient(colors: [Color.beansAmber.opacity(0.75), Color.beansAmber.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 56, height: 56)
+                                        .frame(width: 48, height: 48)
                                     Image(systemName: "music.note.list")
                                         .font(.system(size: 20, weight: .semibold))
                                         .foregroundStyle(.white)
@@ -116,7 +116,7 @@ struct LocalMusicSection: View {
                                     .foregroundStyle(Color.beansComment.opacity(0.6))
                             }
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 7)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -500,6 +500,7 @@ struct LocalPlaylistDetailSheet: View {
                     .beansScrollContentBackgroundHidden()
                     .listStyle(.plain)
                     .searchable(text: $playlistSearchText, placement: .navigationBarDrawer(displayMode: .always), prompt: LocalizedStringKey("搜索本地歌单歌曲"))
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
                 } else {
                     EmptyStateView(icon: "music.note.list", text: "歌单不存在或已删除")
                 }
@@ -696,7 +697,7 @@ struct LocalSearchAddSheet: View {
                     TextField(beansLocalized("输入歌名搜索", "Search by song title"), text: $keyword)
                         .textFieldStyle(.plain)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 7)
                         .background(Capsule().fill(Color.beansGlassFill))
                         .submitLabel(.search)
                         .onSubmit { runSearch() }

@@ -84,9 +84,14 @@ extension Color {
     static var beansAmber: Color { Color(uiColor: .beansAmber) }
     static let beansSage = Color(uiColor: .beansSage)
     static let beansGlassFill = Color(uiColor: .beansGlassFill)
-    /// 当前配色主题的高亮色（播放器进度点 / 光斑 / 歌词高亮等）
+    /// 当前配色主题的高亮色。浅色下必须用深色调：渐变首色（浅银蓝）
+    /// 压在白玻璃上几乎隐形（GitHub 链接/图标看不见的真因）。
     static var beansHighlight: Color {
-        ThemeStore.shared.customAccent ?? AccentTheme.current.highlight
+        if let custom = ThemeStore.shared.customAccentHex, let c = UIColor(hex: custom) {
+            return Color(uiColor: beansDynamic(light: c.shaded(0.25), dark: c))
+        }
+        let accent = ThemeStore.shared.accent
+        return Color(uiColor: beansDynamic(light: accent.tintLight, dark: accent.tintDark))
     }
 }
 

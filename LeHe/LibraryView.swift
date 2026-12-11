@@ -382,7 +382,7 @@ struct LibraryView: View {
                             openRoute(LibraryRoute.playlist(playlist))
                         } label: {
                             HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                CoverImage(url: playlist.coverURL, size: 48, cornerRadius: 10)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(BeansFont.appFont(15, .medium))
@@ -398,7 +398,7 @@ struct LibraryView: View {
                                     .foregroundStyle(Color.beansComment.opacity(0.6))
                             }
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 7)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -423,7 +423,7 @@ struct LibraryView: View {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     .strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [5, 3]))
                                     .foregroundStyle(Color.beansComment.opacity(0.45))
-                                    .frame(width: 56, height: 56)
+                                    .frame(width: 48, height: 48)
                                 Image(systemName: "plus")
                                     .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(Color.beansComment)
@@ -434,7 +434,7 @@ struct LibraryView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 7)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -460,7 +460,7 @@ struct LibraryView: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                         .foregroundStyle(Color.beansComment.opacity(0.45))
-                        .frame(width: 160, height: 160)
+                        .frame(width: 96, height: 96)
                     Image(systemName: "plus")
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(Color.beansComment)
@@ -593,7 +593,7 @@ struct LibraryView: View {
                             openRoute(LibraryRoute.playlist(playlist))
                         } label: {
                             HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                CoverImage(url: playlist.coverURL, size: 48, cornerRadius: 10)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(BeansFont.appFont(15, .medium))
@@ -609,7 +609,7 @@ struct LibraryView: View {
                                     .foregroundStyle(Color.beansComment.opacity(0.6))
                             }
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 7)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -650,7 +650,7 @@ struct LibraryView: View {
                             openRoute(LibraryRoute.playlist(playlist))
                         } label: {
                             HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                CoverImage(url: playlist.coverURL, size: 48, cornerRadius: 10)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(BeansFont.appFont(15, .medium))
@@ -666,7 +666,7 @@ struct LibraryView: View {
                                     .foregroundStyle(Color.beansComment.opacity(0.6))
                             }
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 7)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

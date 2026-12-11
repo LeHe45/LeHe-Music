@@ -94,12 +94,12 @@ struct SongCell: View {
     private var rowContent: some View {
         HStack(spacing: 12) {
             if showCover {
-                CoverImage(url: song.coverURL, size: 46, cornerRadius: 10)
+                CoverImage(url: song.coverURL, size: 40, cornerRadius: 9)
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(song.name)
-                        .font(BeansFont.appFont(15, isCurrent ? .semibold : .regular))
+                        .font(BeansFont.appFont(14, isCurrent ? .semibold : .regular))
                         .foregroundStyle(isCurrent ? Color.beansAmber : Color.beansLabel)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -134,7 +134,7 @@ struct SongCell: View {
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .scaleEffect(isCurrent ? 1.012 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: isCurrent)
@@ -163,7 +163,7 @@ struct SongCell: View {
                 Button {
                     if let playbackIndex, !playbackContext.isEmpty {
                         player.play(songs: playbackContext, startAt: playbackIndex)
-                    } else if let index = player.queue.firstIndex(of: song) {
+                    } else if let index = player.queue.firstIndex(where: { $0.identityKey == song.identityKey }) {
                         player.playQueueIndex(index)
                     } else {
                         player.play(songs: [song], startAt: 0)
@@ -225,9 +225,9 @@ struct SongCell: View {
         Group {
         if glassRow || (isNativeClean && !suppressNativeCleanRowGlass) {
                 rowContent
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 8)
                     .background {
-                                            BeansGlass(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                            BeansGlass(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), flat: true)
                     }
             } else {
                 rowContent
@@ -243,6 +243,6 @@ struct SongCell: View {
 extension View {
     /// 紧凑歌单行距：去掉 List 默认的大行距，行与行之间只留 2pt 上下（共 4pt）
     func tightSongRowInsets() -> some View {
-        listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+        listRowInsets(EdgeInsets(top: 1.5, leading: 12, bottom: 1.5, trailing: 12))
     }
 }

@@ -82,7 +82,7 @@ struct ArtistHomeSheet: View {
                         .foregroundStyle(Color.beansComment)
                 }
             }
-            .frame(width: 72, height: 72)
+            .frame(width: 60, height: 60)
             .clipShape(Circle())
             .background(Color.beansGlassFill, in: Circle())
 
@@ -253,7 +253,7 @@ struct ArtistHomeSheet: View {
                             playAlbum(album)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                CoverImage(url: album.coverURL, size: 88, cornerRadius: 12)
+                                CoverImage(url: album.coverURL, size: 84, cornerRadius: 12)
                                     .frame(maxWidth: .infinity)
                                 Text(album.name)
                                     .font(BeansFont.appFont(11, .medium))

@@ -14,8 +14,6 @@ struct MiniPlayerView: View {
     @Binding var showPlayer: Bool
     var presentation: Presentation = .dock
     var transitionNamespace: Namespace.ID?
-    @State private var miniLyrics: [LyricLine] = []
-    @AppStorage("beans.lyricOffset") private var lyricOffset = 0.0
     @AppStorage("beans.uiStyle") private var uiStyleRaw = BeansUIStyle.liquid.rawValue
     @AppStorage("beans.showSongVIPBadge") private var showSongVIPBadge = true
 
@@ -23,24 +21,6 @@ struct MiniPlayerView: View {
     private var controlSize: CGFloat { 32 }
     private var containerRadius: CGFloat { 26 }
     private var verticalPadding: CGFloat { 6 }
-
-    /// 二分查找当前播放到的歌词行（歌词按时间升序）
-    private var currentLyricLine: LyricLine? {
-        guard !miniLyrics.isEmpty else { return nil }
-        var low = 0
-        var high = miniLyrics.count - 1
-        var answer: LyricLine?
-        while low <= high {
-            let mid = (low + high) / 2
-            if miniLyrics[mid].time <= LyricTiming.effectiveProgress(clock.progress, userOffset: lyricOffset) {
-                answer = miniLyrics[mid]
-                low = mid + 1
-            } else {
-                high = mid - 1
-            }
-        }
-        return answer
-    }
 
     var body: some View {
         let _ = theme.accent
@@ -80,12 +60,13 @@ struct MiniPlayerView: View {
                                 .background(Capsule().fill(Color.beansComment.opacity(0.16)))
                         }
                     }
-                    Text(currentLyricLine?.text ?? player.currentSong?.artists ?? "")
+                    // 副标题固定显示歌手：不许被歌词行/制作信息轮换污染，
+                    // 否则看起来像播的歌和显示的歌不一致。
+                    Text(player.currentSong?.artists ?? "")
                         .font(BeansFont.appFont(10))
                         .foregroundStyle(Color.beansComment)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .animation(.easeInOut(duration: 0.25), value: currentLyricLine?.text)
                 }
                 Spacer(minLength: 8)
                 Button {
@@ -148,9 +129,12 @@ struct MiniPlayerView: View {
                             )
                     }
                 } else {
-                    // 进入底栏 accessory 时不再叠一层卡片，交给系统/底栏容器去承载。
-                    RoundedRectangle(cornerRadius: containerRadius, style: .continuous)
-                        .fill(.clear)
+                    // 底栏 accessory：系统玻璃太透，下层内容会冲掉文字，
+                    // 垫一层常规玻璃保证浅色/深色都读得清。
+                    BeansGlass(
+                        shape: RoundedRectangle(cornerRadius: containerRadius, style: .continuous),
+                        forceLiquid: false
+                    )
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: containerRadius, style: .continuous))
@@ -161,27 +145,8 @@ struct MiniPlayerView: View {
         .buttonStyle(GlassPressButtonStyle(scale: 0.97))
         .transitionSource(in: transitionNamespace)
         .padding(.horizontal, presentation.showsCardSurface ? 12 : 0)
-        .task(id: player.currentSong?.identityKey) {
-            await loadMiniLyrics()
-        }
     }
 
-    private func loadMiniLyrics() async {
-        miniLyrics = []
-        guard let song = player.currentSong else { return }
-        let identity = song.identityKey
-        var raw: String?
-        if song.source == .kugou, let hash = song.kugouHash {
-            raw = await KugouMusicAPI.shared.lyric(hash: hash, duration: song.duration)
-        } else if song.source == .qq, let mid = song.qqMid {
-            raw = try? await QQMusicAPI.shared.lyric(songmid: mid)
-        } else {
-            raw = try? await NetEaseAPI.shared.lyric(id: song.id)
-        }
-        guard let raw else { return }
-        guard player.currentSong?.identityKey == identity else { return }
-        miniLyrics = LyricParser.parse(raw)
-    }
 }
 
 enum BeansNowPlayingTransitionID {

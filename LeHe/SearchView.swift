@@ -219,7 +219,7 @@ struct SearchView: View {
     private var headerTitle: some View {
         HStack(alignment: .center, spacing: 10) {
             Text(keyword.isEmpty ? "搜索" : keyword)
-                .font(BeansFont.appFont(32, .bold))
+                .font(BeansFont.appFont(26, .bold))
                 .foregroundStyle(Color.beansLabel)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -900,7 +900,7 @@ struct SearchView: View {
             selectedArtist = artist
         } label: {
             HStack(spacing: 12) {
-                CoverImage(url: artist.coverURL, size: 46, cornerRadius: 23)
+                CoverImage(url: artist.coverURL, size: 40, cornerRadius: 20)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(artist.name)
                         .font(BeansFont.appFont(15, .medium))
@@ -932,7 +932,7 @@ struct SearchView: View {
             selectedAlbum = album
         } label: {
             HStack(spacing: 12) {
-                CoverImage(url: album.coverURL, size: 46, cornerRadius: 10)
+                CoverImage(url: album.coverURL, size: 40, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(album.name)
                         .font(BeansFont.appFont(15, .medium))
@@ -964,7 +964,7 @@ struct SearchView: View {
             selectedPlaylist = playlist
         } label: {
             HStack(spacing: 12) {
-                CoverImage(url: playlist.coverURL, size: 46, cornerRadius: 10)
+                CoverImage(url: playlist.coverURL, size: 40, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(playlist.name)
                         .font(BeansFont.appFont(15, .medium))
@@ -1373,7 +1373,7 @@ struct AlbumDetailView: View {
                     List {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(spacing: 14) {
-                                CoverImage(url: album.coverURL, size: 92, cornerRadius: 16)
+                                CoverImage(url: album.coverURL, size: 72, cornerRadius: 14)
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(album.name)
                                         .font(BeansFont.appFont(19, .bold))

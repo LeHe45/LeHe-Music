@@ -125,8 +125,8 @@ struct ReferencePlaybackView: View {
     }
 
     private func coverPage(size: CGSize) -> some View {
-        let contentWidth = max(size.width - 64, 0)
-        let artworkSize = min(contentWidth, min(size.height * 0.50, 390))
+        let contentWidth = max(size.width - 96, 0)
+        let artworkSize = min(contentWidth, min(size.height * 0.46, 320))
 
         return VStack(spacing: 0) {
             Spacer(minLength: 8)

@@ -219,7 +219,13 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     func playSong(_ song: Song, in context: [Song]) {
-        play(songs: context, startAt: context.firstIndex(of: song) ?? 0)
+        // 按 identityKey 找位置：Song 精确相等包含封面/fee 等全部字段，
+        // 列表刷新后同一首歌字段可能微变，精确相等找不到会误播第 0 首。
+        if let index = context.firstIndex(where: { $0.identityKey == song.identityKey }) {
+            play(songs: context, startAt: index)
+        } else {
+            play(songs: [song], startAt: 0)
+        }
     }
 
     /// 插队播放：把歌曲放到当前歌曲之后，不打断当前播放
@@ -753,7 +759,11 @@ final class PlayerManager: NSObject, ObservableObject {
               !results.isEmpty else { return nil }
         let target = Double(durationMS) / 1000.0
         let artistTokens = artists.lowercased().split(whereSeparator: { $0 == " " || $0 == "/" || $0 == "&" }).map(String.init)
-        if let hit = results.first(where: { song in
+        // 歌名必须对得上（去括号后缀/空格/标点后相等或互含），否则宁可失败也不播错歌：
+        // 旧逻辑兜底直接返回搜索第一条，跨平台兜底会把别的歌/翻唱版播出来，
+        // 显示还是用户点的那首，造成“播放音乐不一致”。
+        let nameMatched = results.filter { Self.titlesMatch($0.name, name) }
+        if let hit = nameMatched.first(where: { song in
             let durOK = abs(song.duration - target) < 12
             let songArtists = song.artists.lowercased()
             let artistOK = artistTokens.contains { !$0.isEmpty && songArtists.contains($0) }
@@ -761,10 +771,35 @@ final class PlayerManager: NSObject, ObservableObject {
         }) {
             return hit
         }
-        if let hit = results.first(where: { abs($0.duration - target) < 12 }) {
+        if let hit = nameMatched.min(by: { abs($0.duration - target) < abs($1.duration - target) }),
+           abs(hit.duration - target) < 6 {
             return hit
         }
-        return results.first
+        return nil
+    }
+
+    /// 跨平台同名匹配的歌名归一化比较：去掉括号版本后缀、空格与标点后相等或互含。
+    private static func titlesMatch(_ lhs: String, _ rhs: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            var text = value.lowercased()
+            for pair in [("(", ")"), ("（", "）"), ("[", "]"), ("【", "】")] {
+                while let open = text.range(of: pair.0),
+                      let close = text.range(of: pair.1, range: open.upperBound..<text.endIndex) {
+                    text.removeSubrange(open.lowerBound..<close.upperBound)
+                }
+            }
+            let stripped = text.unicodeScalars.filter {
+                CharacterSet.alphanumerics.contains($0) || $0.value > 0x2E7F
+            }
+            return String(String.UnicodeScalarView(stripped))
+        }
+        let a = normalize(lhs)
+        let b = normalize(rhs)
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        if a == b { return true }
+        // 互含只对较长歌名放行，避免「爱」误配「爱错」这类短名同名异曲
+        guard min(a.count, b.count) >= 3 else { return false }
+        return a.contains(b) || b.contains(a)
     }
 
     /// QQ 歌曲兜底：官方失败后只走 QQ 第三方接口，不跨平台匹配同名歌曲。
@@ -879,8 +914,9 @@ final class PlayerManager: NSObject, ObservableObject {
               !results.isEmpty else { return nil }
         let target = Double(durationMS) / 1000.0
         let artistTokens = artists.lowercased().split(whereSeparator: { $0 == " " || $0 == "/" || $0 == "&" }).map(String.init)
-        // 优先：歌手匹配 + 时长接近（兼容 Jay Chou 别名）
+        // 优先：歌名对得上 + 歌手匹配 + 时长接近（兼容 Jay Chou 别名）
         if let hit = results.first(where: { song in
+            guard Self.titlesMatch(song.name, name) else { return false }
             let durOK = abs(song.duration - target) < 12
             let songArtists = song.artists.lowercased()
             let artistOK = artistTokens.contains { !$0.isEmpty && songArtists.contains($0) }
@@ -889,8 +925,9 @@ final class PlayerManager: NSObject, ObservableObject {
         }) { return hit }
         // 严格模式（周杰伦等版权歌手）：找不到原唱直接放弃，绝不返回翻唱
         if strict { return nil }
-        // 其次：仅时长接近（必须足够接近才用，避免张冠李戴）
-        if let hit = results.min(by: { abs($0.duration - target) < abs($1.duration - target) }),
+        // 其次：歌名对得上 + 时长足够接近才用，避免翻唱/同名异曲张冠李戴
+        let nameMatched = results.filter { Self.titlesMatch($0.name, name) }
+        if let hit = nameMatched.min(by: { abs($0.duration - target) < abs($1.duration - target) }),
            abs(hit.duration - target) < 20 {
             return hit
         }

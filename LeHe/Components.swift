@@ -172,6 +172,9 @@ struct BeansGlass<S: Shape>: View {
 
     let shape: S
     var forceLiquid = false
+    /// 扁平模式：半透明填充+描边替代实时模糊。滚动列表逐行用，
+    /// 每行 glassEffect/material 是掉帧主因，视觉在银白底上几乎无差。
+    var flat = false
 
     private var uiStyle: BeansUIStyle {
         uiStyleRaw == "outline" ? .clear : (BeansUIStyle(rawValue: uiStyleRaw) ?? .liquid)
@@ -182,22 +185,25 @@ struct BeansGlass<S: Shape>: View {
     }
 
     var body: some View {
-        if isLiquid {
+        if flat {
+            shape
+                .fill(Color.beansCard.opacity(colorScheme == .dark ? 0.72 : 0.82))
+        } else if isLiquid {
             if #available(iOS 26, *) {
                 GlassEffectContainer {
                     shape
                         .fill(.clear)
-                        .glassEffect(.clear, in: shape)
+                        .glassEffect(.regular, in: shape)
                 }
             } else {
                 shape
-                    .fill(.ultraThinMaterial)
+                    .fill(.thinMaterial)
             }
         } else {
             switch uiStyle {
             case .clear, .liquid:
                 shape
-                    .fill(.ultraThinMaterial)
+                    .fill(.thinMaterial)
             case .compact:
                 shape
                     .fill(Color.beansGlassFill.opacity(0.74))
@@ -271,14 +277,14 @@ struct GlassCard<Content: View>: View {
                 GlassEffectContainer {
                     content()
                         .padding(resolvedPadding)
-                        .glassEffect(.clear, in: .rect(cornerRadius: resolvedCornerRadius))
+                        .glassEffect(.regular, in: .rect(cornerRadius: resolvedCornerRadius))
                 }
                 .overlay { glassStroke }
                 .beansCardShadow(radius: 9, y: 3)
             } else {
                 content()
                     .padding(resolvedPadding)
-                    .background(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous).fill(.ultraThinMaterial))
+                    .background(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous).fill(.thinMaterial))
                     .overlay { glassStroke }
                     .clipShape(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                     .beansCardShadow(radius: 9, y: 3)
@@ -289,7 +295,7 @@ struct GlassCard<Content: View>: View {
                 .background {
                     RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous)
                         .fill(uiStyle == .compact ? Color.beansGlassFill.opacity(0.72) : Color.clear)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                 }
                 .overlay { glassStroke }
                 .clipShape(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
@@ -524,10 +530,8 @@ struct CoverImage: View {
                             // 封面地址为空时：直接显示占位图标，避免一直转圈
                             placeholderIcon
                         } else {
-                            ZStack {
-                                placeholderIcon
-                                ProgressView().tint(Color.beansAmber)
-                            }
+                            // 不放转圈动画：列表里几十个 ProgressView 同时转是滚动负担
+                            placeholderIcon
                         }
                     @unknown default:
                         placeholderIcon
@@ -647,7 +651,7 @@ struct GlassButton: View {
                         Capsule().fill(Color.beansAmber.opacity(0.78))
                     }
                 } else {
-                    Capsule().fill(.ultraThinMaterial)
+                    Capsule().fill(.thinMaterial)
                 }
             }
             .overlay {
@@ -678,7 +682,7 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(LocalizedStringKey(title))
-                .font(BeansFont.appFont(isNativeClean ? 26 : 21, .bold))
+                .font(BeansFont.appFont(20, .bold))
                 .foregroundStyle(titleColor)
             Spacer()
             if let trailing {
@@ -916,7 +920,7 @@ struct ToastView: View {
             .padding(.vertical, 10)
             .background {
                 Capsule()
-                    .fill(.ultraThinMaterial)
+                    .fill(.thinMaterial)
                     .overlay {
                         Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8)
                     }
