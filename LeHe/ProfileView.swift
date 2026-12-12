@@ -828,7 +828,7 @@ struct SettingsView: View {
     @State private var showLogViewer = false
     /// 缓存清理：展开状态与大小快照（清理后刷新）
     @State private var cacheExpanded = false
-    @State private var cacheSnapshot = AppCacheCleanup.snapshot()
+    @State private var cacheSnapshot = CacheSnapshot(categories: [])
     @State private var showClearAllCacheConfirm = false
     /// 运行环境展开状态
     @State private var runtimeExpanded = false
@@ -1262,7 +1262,7 @@ struct SettingsView: View {
                 settingsBackground
                     .ignoresSafeArea()
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 22) {
                         settingsHeader
                         settingsSearchField
                         accountGroup
@@ -1291,6 +1291,8 @@ struct SettingsView: View {
         .preferredColorScheme(themeMode.colorScheme)
         .onAppear {
             wallpaperAppearanceTarget = colorScheme == .dark ? .dark : .light
+        }
+        .task {
             refreshCacheSnapshot()
         }
         .sheet(isPresented: $showWallpaperPicker) {
@@ -1556,20 +1558,20 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func settingsDivider() -> some View {
+    private func settingsDivider() -> AnyView {
         if isSearchingSettings {
-            EmptyView()
-        } else {
+            return AnyView(EmptyView())
+        }
+        return AnyView(
             Divider()
                 .overlay(settingsSeparator)
                 .padding(.leading, 64)
                 .padding(.trailing, 20)
-        }
+        )
     }
 
-    private func settingsRow(icon: String, title: String, subtitle: String? = nil, value: String? = nil, chevron: String? = "chevron.right", action: @escaping () -> Void) -> some View {
-        Button {
+    private func settingsRow(icon: String, title: String, subtitle: String? = nil, value: String? = nil, chevron: String? = "chevron.right", action: @escaping () -> Void) -> AnyView {
+        AnyView(Button {
             BeansHaptics.tap()
             action()
         } label: {
@@ -1605,21 +1607,24 @@ struct SettingsView: View {
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain))
     }
 
     private func settingsExpandRow(icon: String, title: String, subtitle: String? = nil, value: String? = nil, expanded: Bool, action: @escaping () -> Void) -> some View {
         settingsRow(icon: icon, title: title, subtitle: subtitle, value: value, chevron: expanded ? "chevron.up" : "chevron.down", action: action)
     }
 
-    private func settingsExpanded<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            content()
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private func settingsExpanded<Content: View>(@ViewBuilder content: () -> Content) -> AnyView {
+        // 类型擦除：展开内容体量大，避免与分组条件行叠加成深层泛型视图树（打开设置闪退）
+        AnyView(
+            VStack(alignment: .leading, spacing: 14) {
+                content()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        )
     }
 
     private func toggleSettings(_ state: Binding<Bool>) {
@@ -1630,8 +1635,13 @@ struct SettingsView: View {
 
     // MARK: 账号与平台
 
+    private var accountGroup: AnyView {
+        // 类型擦除：每行条件包裹会让分组视图类型树爆炸，擦除后打开设置不再闪退
+        AnyView(accountGroupContent)
+    }
+
     @ViewBuilder
-    private var accountGroup: some View {
+    private var accountGroupContent: some View {
         if settingsMatches(["账号登录", "登录", "账号", "平台显示", "平台"]) {
             settingsGroup("账号与平台") {
                 if settingsMatches(["账号登录", "登录", "账号"]) {
@@ -1658,8 +1668,13 @@ struct SettingsView: View {
 
     // MARK: 外观与界面
 
+    private var appearanceGroup: AnyView {
+        // 类型擦除：每行条件包裹会让分组视图类型树爆炸，擦除后打开设置不再闪退
+        AnyView(appearanceGroupContent)
+    }
+
     @ViewBuilder
-    private var appearanceGroup: some View {
+    private var appearanceGroupContent: some View {
         if settingsMatches(["主题模式", "主题", "外观", "深色", "浅色", "语言", "字体", "强调色", "底栏", "文字颜色", "动态壁纸", "壁纸", "背景", "高刷新率", "刷新率", "120"]) {
             settingsGroup("外观与界面") {
                 if settingsMatches(["主题模式", "主题", "外观", "深色", "浅色", "语言", "字体", "强调色", "底栏", "文字颜色"]) {
@@ -2116,8 +2131,13 @@ struct SettingsView: View {
 
     // MARK: 播放与音效
 
+    private var playbackGroup: AnyView {
+        // 类型擦除：每行条件包裹会让分组视图类型树爆炸，擦除后打开设置不再闪退
+        AnyView(playbackGroupContent)
+    }
+
     @ViewBuilder
-    private var playbackGroup: some View {
+    private var playbackGroupContent: some View {
         if settingsMatches(["音源与音质", "音源", "音质", "第三方", "播放来源", "播放设置", "播放", "均衡器", "触感", "自动播放"]) {
             settingsGroup("播放与音效") {
                 if settingsMatches(["音源与音质", "音源", "音质", "第三方", "播放来源"]) {
@@ -2371,8 +2391,13 @@ struct SettingsView: View {
 
     // MARK: 数据管理
 
+    private var dataGroup: AnyView {
+        // 类型擦除：每行条件包裹会让分组视图类型树爆炸，擦除后打开设置不再闪退
+        AnyView(dataGroupContent)
+    }
+
     @ViewBuilder
-    private var dataGroup: some View {
+    private var dataGroupContent: some View {
         if settingsMatches(["备份与恢复", "备份", "恢复", "导入", "导出"]) {
             settingsGroup("数据管理") {
                 settingsExpandRow(icon: "externaldrive.fill", title: "备份与恢复", expanded: backupExpanded || isSearchingSettings) {
@@ -2442,8 +2467,13 @@ struct SettingsView: View {
         }
     }
 
+    private var aboutGroup: AnyView {
+        // 类型擦除：每行条件包裹会让分组视图类型树爆炸，擦除后打开设置不再闪退
+        AnyView(aboutGroupContent)
+    }
+
     @ViewBuilder
-    private var aboutGroup: some View {
+    private var aboutGroupContent: some View {
         if settingsMatches(["更新日志", "检查更新", "更新地址", "问题反馈", "交流群", "诊断与日志", "日志", "缓存清理", "缓存", "自愿赞助", "赞助", "关于 LeHe Music", "关于", "免责声明", "运行环境"]) {
             settingsGroup("关于与支持") {
                 if settingsMatches(["更新日志"]) {
