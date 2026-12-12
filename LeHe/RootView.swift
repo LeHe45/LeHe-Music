@@ -155,14 +155,10 @@ struct RootView: View {
             if disclaimerAccepted, ChangelogStore.shouldShowWhatsNew {
                 showWhatsNew = true
             }
-            enableHighRefresh = true
-            HighRefreshKeeper.shared.configure(enabled: true)
+            HighRefreshKeeper.shared.configure(enabled: enableHighRefresh)
         }
-        .onChange(of: enableHighRefresh) { _ in
-            if !enableHighRefresh {
-                enableHighRefresh = true
-            }
-            HighRefreshKeeper.shared.configure(enabled: true)
+        .onChange(of: enableHighRefresh) { value in
+            HighRefreshKeeper.shared.configure(enabled: value)
         }
         .onChange(of: disclaimerAccepted) { accepted in
             if accepted, ChangelogStore.shouldShowWhatsNew {

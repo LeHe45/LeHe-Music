@@ -13,7 +13,6 @@ final class HighRefreshKeeper {
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [defaultsKey: true])
-        UserDefaults.standard.set(true, forKey: defaultsKey)
     }
 
     func configureFromDefaults() {
@@ -31,7 +30,9 @@ final class HighRefreshKeeper {
 
     func attach(to view: UIView) {
         _ = view
-        start()
+        if UserDefaults.standard.bool(forKey: Self.defaultsKey) {
+            start()
+        }
     }
 
     private func start() {

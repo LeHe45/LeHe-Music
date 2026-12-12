@@ -202,6 +202,7 @@ struct ProfileView: View {
         .fullScreenCover(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(theme)
+                .environmentObject(auth)
                 .environmentObject(player)
                 .ignoresSafeArea(.all)
         }
@@ -733,6 +734,7 @@ struct AccountHubSheet: View {
 
 struct SettingsView: View {
     @EnvironmentObject private var theme: ThemeStore
+    @EnvironmentObject private var auth: AuthStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("beans.themeMode") private var themeModeRaw = BeansThemeMode.system.rawValue
@@ -799,6 +801,12 @@ struct SettingsView: View {
     @State private var appearanceExpanded = false
     @State private var platformExpanded = false
     @State private var playbackExpanded = false
+    @State private var wallpaperExpanded = false
+    @State private var sourceQualityExpanded = false
+    @State private var settingsSearchText = ""
+    @State private var showAccountHub = false
+    @State private var aboutExpanded = false
+    @State private var logExpanded = false
     @State private var showWallpaperPicker = false
     @State private var wallpaperAppearanceTarget: BeansWallpaperAppearance = .light
     @State private var showFontImporter = false
@@ -1251,40 +1259,39 @@ struct SettingsView: View {
     var body: some View {
         BeansNavigationStack {
             ZStack {
-                GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
+                settingsBackground
+                    .ignoresSafeArea()
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        themeSection
-                        playbackSection
-                        equalizerSection
-                        backupSection
-                        feedbackSection
-                        cacheCleanupSection
-                        runtimeSection
-                        logSection
-                        aboutSection
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        settingsHeader
+                        settingsSearchField
+                        accountGroup
+                        appearanceGroup
+                        playbackGroup
+                        dataGroup
+                        aboutGroup
+                        if isSearchingSettings && !hasAnySettingsMatch {
+                            Text("没有找到相关设置")
+                                .font(BeansFont.appFont(14))
+                                .foregroundStyle(settingsSecondary)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.top, 24)
+                        }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.top, 56)
                     .padding(.bottom, 40)
                     .frame(maxWidth: 860)
                     .frame(maxWidth: .infinity)
                 }
                 .beansScrollIndicatorsHidden()
             }
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                        .font(BeansFont.appFont(15, .semibold))
-                        .foregroundStyle(Color.beansLabel)
-                }
-            }
+            .navigationBarHidden(true)
         }
         .preferredColorScheme(themeMode.colorScheme)
         .onAppear {
             wallpaperAppearanceTarget = colorScheme == .dark ? .dark : .light
+            refreshCacheSnapshot()
         }
         .sheet(isPresented: $showWallpaperPicker) {
             WallpaperPhotoPicker { data in
@@ -1330,6 +1337,11 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showSourceManager) {
             ThirdPartySourceManagerSheet()
+                .environmentObject(theme)
+        }
+        .sheet(isPresented: $showAccountHub) {
+            AccountHubSheet()
+                .environmentObject(auth)
                 .environmentObject(theme)
         }
         .sheet(isPresented: $showEqualizer) {
@@ -1407,14 +1419,6 @@ struct SettingsView: View {
         }
     }
 
-    /// 主题相关设置统一归组，避免平台和排行榜外观选项散落在设置页。
-    private var themeSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            appearanceSection
-            platformSection
-        }
-    }
-
     /// 校验扩展名并安装字体（asCopy 返回的 URL 已在沙盒内，可直接读取）
     private func installFont(from url: URL) {
         let ext = url.pathExtension.lowercased()
@@ -1445,84 +1449,278 @@ struct SettingsView: View {
         }
     }
 
-    private var platformSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    platformExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "checklist")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("平台显示")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                    Image(systemName: platformExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPressButtonStyle(scale: 0.98))
 
-            if platformExpanded {
-                PlatformPreferencePicker()
-                    .padding(14)
-                    .background {
-                        BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    // MARK: - 设置页（原版分组界面：白底 + 红色图标，深色对应版）
+
+    private var settingsRed: Color { Color(red: 0.85, green: 0.13, blue: 0.16) }
+    private var settingsBackground: Color {
+        colorScheme == .dark ? Color(red: 0.07, green: 0.07, blue: 0.08) : Color(red: 0.98, green: 0.98, blue: 0.99)
+    }
+    private var settingsCard: Color {
+        colorScheme == .dark ? Color(red: 0.13, green: 0.13, blue: 0.14) : Color.white
+    }
+    private var settingsPrimary: Color {
+        colorScheme == .dark ? Color.white : Color(red: 0.05, green: 0.05, blue: 0.06)
+    }
+    private var settingsSecondary: Color {
+        colorScheme == .dark ? Color(red: 0.62, green: 0.62, blue: 0.65) : Color(red: 0.45, green: 0.45, blue: 0.48)
+    }
+    private var settingsSeparator: Color {
+        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+    }
+
+    private var isSearchingSettings: Bool {
+        !settingsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func settingsMatches(_ keywords: [String]) -> Bool {
+        let query = settingsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if query.isEmpty { return true }
+        return keywords.contains { $0.lowercased().contains(query) }
+    }
+
+    private var hasAnySettingsMatch: Bool {
+        settingsMatches(["账号登录", "平台显示", "主题模式", "动态壁纸", "高刷新率", "音源与音质", "播放设置", "均衡器", "备份与恢复", "更新日志", "检查更新", "更新地址", "问题反馈", "交流群", "诊断与日志", "缓存清理", "自愿赞助", "关于 LeHe Music", "免责声明", "运行环境"])
+    }
+
+    private var settingsHeader: some View {
+        ZStack {
+            Text("设置")
+                .font(BeansFont.appFont(20, .bold))
+                .foregroundStyle(settingsPrimary)
+            HStack {
+                Button {
+                    BeansHaptics.tap()
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(settingsRed)
+                        .frame(width: 44, height: 44)
+                        .background(settingsCard, in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(settingsSeparator, lineWidth: 0.8)
+                        }
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+        }
+        .frame(height: 44)
+    }
+
+    private var settingsSearchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(settingsSecondary)
+            TextField("搜索设置", text: $settingsSearchText)
+                .font(BeansFont.appFont(16))
+                .foregroundStyle(settingsPrimary)
+                .autocorrectionDisabled()
+            if !settingsSearchText.isEmpty {
+                Button {
+                    settingsSearchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(settingsSecondary.opacity(0.7))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 52)
+        .background(settingsCard, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(settingsSeparator, lineWidth: 0.8)
+        }
+    }
+
+    private func settingsGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(BeansFont.appFont(14, .semibold))
+                .foregroundStyle(settingsSecondary)
+                .padding(.leading, 16)
+            VStack(spacing: 0) {
+                content()
+            }
+            .background(settingsCard, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(settingsSeparator, lineWidth: 0.8)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+    }
+
+    @ViewBuilder
+    private func settingsDivider() -> some View {
+        if isSearchingSettings {
+            EmptyView()
+        } else {
+            Divider()
+                .overlay(settingsSeparator)
+                .padding(.leading, 64)
+                .padding(.trailing, 20)
+        }
+    }
+
+    private func settingsRow(icon: String, title: String, subtitle: String? = nil, value: String? = nil, chevron: String? = "chevron.right", action: @escaping () -> Void) -> some View {
+        Button {
+            BeansHaptics.tap()
+            action()
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(settingsRed)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(BeansFont.appFont(17, .semibold))
+                        .foregroundStyle(settingsPrimary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(BeansFont.appFont(13))
+                            .foregroundStyle(settingsSecondary)
+                            .lineLimit(1)
                     }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                Spacer()
+                if let value {
+                    Text(value)
+                        .font(BeansFont.appFont(15))
+                        .foregroundStyle(settingsSecondary)
+                }
+                if let chevron {
+                    Image(systemName: chevron)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(settingsSecondary.opacity(0.7))
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func settingsExpandRow(icon: String, title: String, subtitle: String? = nil, value: String? = nil, expanded: Bool, action: @escaping () -> Void) -> some View {
+        settingsRow(icon: icon, title: title, subtitle: subtitle, value: value, chevron: expanded ? "chevron.up" : "chevron.down", action: action)
+    }
+
+    private func settingsExpanded<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            content()
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func toggleSettings(_ state: Binding<Bool>) {
+        withAnimation(.easeInOut(duration: 0.22)) {
+            state.wrappedValue.toggle()
+        }
+    }
+
+    // MARK: 账号与平台
+
+    @ViewBuilder
+    private var accountGroup: some View {
+        if settingsMatches(["账号登录", "登录", "账号", "平台显示", "平台"]) {
+            settingsGroup("账号与平台") {
+                if settingsMatches(["账号登录", "登录", "账号"]) {
+                    settingsRow(icon: "person.crop.circle.badge.checkmark", title: "账号登录", subtitle: platformPrefs.summaryText) {
+                        showAccountHub = true
+                    }
+                }
+                if settingsMatches(["账号登录", "登录", "账号"]) && settingsMatches(["平台显示", "平台"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["平台显示", "平台"]) {
+                    settingsExpandRow(icon: "list.bullet.rectangle", title: "平台显示", expanded: platformExpanded || isSearchingSettings) {
+                        toggleSettings($platformExpanded)
+                    }
+                    if platformExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            PlatformPreferencePicker()
+                        }
+                    }
+                }
             }
         }
     }
 
-    /// 外观设置（原「我的」页外观折叠内容）
-    private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // 外观设置行：点击展开 / 收起全部外观设置
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    appearanceExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "paintpalette.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("主题模式")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Image(systemName: appearanceExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background {
-                                        BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+    // MARK: 外观与界面
 
-            if appearanceExpanded {
-            VStack(alignment: .leading, spacing: 14) {
+    @ViewBuilder
+    private var appearanceGroup: some View {
+        if settingsMatches(["主题模式", "主题", "外观", "深色", "浅色", "语言", "字体", "强调色", "底栏", "文字颜色", "动态壁纸", "壁纸", "背景", "高刷新率", "刷新率", "120"]) {
+            settingsGroup("外观与界面") {
+                if settingsMatches(["主题模式", "主题", "外观", "深色", "浅色", "语言", "字体", "强调色", "底栏", "文字颜色"]) {
+                    settingsExpandRow(icon: "paintpalette.fill", title: "主题模式", expanded: appearanceExpanded || isSearchingSettings) {
+                        toggleSettings($appearanceExpanded)
+                    }
+                    if appearanceExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            themeSettingsContent
+                        }
+                    }
+                }
+                if settingsMatches(["主题模式", "主题", "外观", "深色", "浅色", "语言", "字体", "强调色", "底栏", "文字颜色"]) && settingsMatches(["动态壁纸", "壁纸", "背景"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["动态壁纸", "壁纸", "背景"]) {
+                    settingsExpandRow(icon: "wand.and.stars", title: "动态壁纸", expanded: wallpaperExpanded || isSearchingSettings) {
+                        toggleSettings($wallpaperExpanded)
+                    }
+                    if wallpaperExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            wallpaperSettingsContent
+                        }
+                    }
+                }
+                if settingsMatches(["动态壁纸", "壁纸", "背景"]) && settingsMatches(["高刷新率", "刷新率", "120"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["高刷新率", "刷新率", "120"]) {
+                    HStack(spacing: 16) {
+                        Image(systemName: "speedometer")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("高刷新率")
+                                .font(BeansFont.appFont(17, .semibold))
+                                .foregroundStyle(settingsPrimary)
+                            Text("最高 120 Hz")
+                                .font(BeansFont.appFont(13))
+                                .foregroundStyle(settingsSecondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $enableHighRefresh)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .tint(settingsRed)
+                            .onChange(of: enableHighRefresh) { value in
+                                HighRefreshKeeper.shared.configure(enabled: value)
+                                BeansHaptics.select()
+                            }
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 56)
+                }
+            }
+        }
+    }
+
+    private var themeSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
                 Picker("主题模式", selection: $themeModeRaw) {
                     ForEach(BeansThemeMode.allCases) { mode in
                         Text(LocalizedStringKey(mode.title)).tag(mode.rawValue)
@@ -1536,13 +1734,13 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .tint(Color.beansAmber)
+                .tint(settingsRed)
 
                 Toggle(isOn: $tabLabelsVisible) {
                     HStack(spacing: 12) {
                         Image(systemName: "rectangle.3.group")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("底栏显示文字")
@@ -1552,13 +1750,13 @@ struct SettingsView: View {
                     }
                 }
                 .toggleStyle(.switch)
-                .tint(Color.beansAmber)
+                .tint(settingsRed)
 
                 Toggle(isOn: $showSongVIPBadge) {
                     HStack(spacing: 12) {
                         Image(systemName: "crown.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("显示歌曲 VIP 图标")
@@ -1568,7 +1766,7 @@ struct SettingsView: View {
                     }
                 }
                 .toggleStyle(.switch)
-                .tint(Color.beansAmber)
+                .tint(settingsRed)
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
 
@@ -1584,7 +1782,7 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "square.stack.3d.up.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         Text("全局 UI 样式")
                             .font(BeansFont.appFont(14))
@@ -1607,7 +1805,7 @@ struct SettingsView: View {
                 HStack {
                     Image(systemName: "eyedropper.halffull")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                        .foregroundStyle(settingsRed)
                         .frame(width: 28)
                     Text("自定义强调色")
                         .font(BeansFont.appFont(14))
@@ -1626,7 +1824,7 @@ struct SettingsView: View {
                     } label: {
                         Text("恢复预设")
                             .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(settingsRed)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .background { BeansSurface(shape: Capsule()) }
@@ -1638,12 +1836,147 @@ struct SettingsView: View {
                         .foregroundStyle(Color.beansComment)
                 }
 
-                    Divider().overlay(Color.beansComment.opacity(0.15))
+                Divider().overlay(Color.beansComment.opacity(0.15))
 
+                HStack {
+                    Image(systemName: "text.quote")
+                        .font(.system(size: 14))
+                        .foregroundStyle(settingsRed)
+                        .frame(width: 28)
+                    Text("注释文字颜色")
+                        .font(BeansFont.appFont(14))
+                        .foregroundStyle(Color.beansLabel)
+                    Spacer()
+                    ColorPicker("", selection: Binding(
+                        get: {
+                            if let raw = UserDefaults.standard.string(forKey: "beans.commentColorHex"),
+                               let c = Color(hex: raw) { return c }
+                            return Color.beansComment
+                        },
+                        set: { UserDefaults.standard.set($0.hexString, forKey: "beans.commentColorHex") }
+                    ))
+                    .labelsHidden()
+                }
+                HStack(spacing: 12) {
+                    Button {
+                        UserDefaults.standard.removeObject(forKey: "beans.commentColorHex")
+                        BeansHaptics.select()
+                    } label: {
+                        Text("恢复默认")
+                            .font(BeansFont.appFont(13, .medium))
+                            .foregroundStyle(settingsRed)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                        .background { BeansSurface(shape: Capsule()) }
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Text(LocalizedStringKey("全 App 说明文字颜色"))
+                        .font(BeansFont.appFont(12))
+                        .foregroundStyle(Color.beansComment)
+                }
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                HStack {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(settingsRed)
+                        .frame(width: 28)
+                    Text("主文字颜色")
+                        .font(BeansFont.appFont(14))
+                        .foregroundStyle(Color.beansLabel)
+                    Spacer()
+                    ColorPicker("", selection: Binding(
+                        get: {
+                            if let c = Color(hex: labelColorHex) { return c }
+                            return Color.beansLabel
+                        },
+                        set: {
+                            labelColorHex = $0.hexString
+                            theme.objectWillChange.send()
+                        }
+                    ), supportsOpacity: false)
+                    .labelsHidden()
+                }
+                HStack(spacing: 12) {
+                    Button {
+                        labelColorHex = ""
+                        theme.objectWillChange.send()
+                        BeansHaptics.select()
+                    } label: {
+                        Text("恢复默认")
+                            .font(BeansFont.appFont(13, .medium))
+                            .foregroundStyle(settingsRed)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                        .background { BeansSurface(shape: Capsule()) }
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Text(LocalizedStringKey("全 App 主文字颜色"))
+                        .font(BeansFont.appFont(12))
+                        .foregroundStyle(Color.beansComment)
+                }
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                Toggle("隐藏主页用户名", isOn: $homeHideUsername)
+                    .font(BeansFont.appFont(13))
+                Toggle("隐藏所有界面排序按钮", isOn: $homeHeaderHideSort)
+                    .font(BeansFont.appFont(13))
+                Toggle("隐藏主页刷新按钮", isOn: $homeHeaderHideRefresh)
+                    .font(BeansFont.appFont(13))
+
+                HStack {
+                    Image(systemName: "textformat")
+                        .font(.system(size: 14))
+                        .foregroundStyle(settingsRed)
+                        .frame(width: 28)
+                    Text("全局字体")
+                        .font(BeansFont.appFont(14))
+                        .foregroundStyle(Color.beansLabel)
+                    Spacer()
+                    Text(FontManager.installedFontName ?? "系统默认")
+                        .font(BeansFont.appFont(12))
+                        .foregroundStyle(Color.beansComment)
+                }
+                HStack(spacing: 12) {
+                    Button {
+                        showFontImporter = true
+                    } label: {
+                        Text("上传字体")
+                            .font(BeansFont.appFont(13, .medium))
+                            .foregroundStyle(settingsRed)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                    .background { BeansSurface(shape: Capsule()) }
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        FontManager.clear()
+                        BeansHaptics.select()
+                        ToastCenter.shared.show("已恢复系统默认字体")
+                    } label: {
+                        Text("恢复默认字体")
+                            .font(BeansFont.appFont(13, .medium))
+                            .foregroundStyle(settingsRed)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                    .background { BeansSurface(shape: Capsule()) }
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+        }
+    }
+
+    private var wallpaperSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Image(systemName: "photo.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         Text(beansLocalized("主页背景色", "Home Background Color"))
                             .font(BeansFont.appFont(14))
@@ -1656,11 +1989,11 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    .tint(Color.beansAmber)
+                    .tint(settingsRed)
                     HStack {
                         Image(systemName: "circle.lefthalf.filled")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         Text(beansLocalized("背景颜色", "Background Color"))
                             .font(BeansFont.appFont(14))
@@ -1676,7 +2009,7 @@ struct SettingsView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         Button {
                             showWallpaperPicker = true
@@ -1688,7 +2021,7 @@ struct SettingsView: View {
                                 Spacer()
                                 Image(systemName: "plus.circle.fill")
                                     .font(.system(size: 22))
-                                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                                    .foregroundStyle(settingsRed)
                             }
                         }
                         .buttonStyle(.plain)
@@ -1738,14 +2071,14 @@ struct SettingsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "square.grid.2x2.fill")
                             .font(.system(size: 12))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                         Text(LocalizedStringKey("同步到搜索 / 音乐库 / 我的"))
                             .font(BeansFont.appFont(13))
                             .foregroundStyle(Color.beansLabel)
                     }
                 }
                 .toggleStyle(.switch)
-                .tint(Color.beansAmber)
+                .tint(settingsRed)
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
 
@@ -1756,7 +2089,7 @@ struct SettingsView: View {
                     } label: {
                         Text("恢复默认背景")
                             .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
+                            .foregroundStyle(settingsRed)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                         .background { BeansSurface(shape: Capsule()) }
@@ -1766,275 +2099,6 @@ struct SettingsView: View {
                 }
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
-
-                HStack {
-                    Image(systemName: "text.quote")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("注释文字颜色")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    ColorPicker("", selection: Binding(
-                        get: {
-                            if let raw = UserDefaults.standard.string(forKey: "beans.commentColorHex"),
-                               let c = Color(hex: raw) { return c }
-                            return Color.beansComment
-                        },
-                        set: { UserDefaults.standard.set($0.hexString, forKey: "beans.commentColorHex") }
-                    ))
-                    .labelsHidden()
-                }
-                HStack(spacing: 12) {
-                    Button {
-                        UserDefaults.standard.removeObject(forKey: "beans.commentColorHex")
-                        BeansHaptics.select()
-                    } label: {
-                        Text("恢复默认")
-                            .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                        .background { BeansSurface(shape: Capsule()) }
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                    Text(LocalizedStringKey("全 App 说明文字颜色"))
-                        .font(BeansFont.appFont(12))
-                        .foregroundStyle(Color.beansComment)
-                }
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                HStack {
-                    Image(systemName: "house.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("主文字颜色")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    ColorPicker("", selection: Binding(
-                        get: {
-                            if let c = Color(hex: labelColorHex) { return c }
-                            return Color.beansLabel
-                        },
-                        set: {
-                            labelColorHex = $0.hexString
-                            theme.objectWillChange.send()
-                        }
-                    ), supportsOpacity: false)
-                    .labelsHidden()
-                }
-                HStack(spacing: 12) {
-                    Button {
-                        labelColorHex = ""
-                        theme.objectWillChange.send()
-                        BeansHaptics.select()
-                    } label: {
-                        Text("恢复默认")
-                            .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                        .background { BeansSurface(shape: Capsule()) }
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                    Text(LocalizedStringKey("全 App 主文字颜色"))
-                        .font(BeansFont.appFont(12))
-                        .foregroundStyle(Color.beansComment)
-                }
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                // Greeting customization was removed; retain only wallpaper controls below.
-                if false {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Image(systemName: "text.badge.star")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        Text("主页问候文字")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                        Spacer()
-                        ColorPicker("", selection: Binding(
-                            get: { Color(hex: homeGreetingColorHex) ?? Color.beansLabel },
-                            set: { homeGreetingColorHex = $0.hexString }
-                        ), supportsOpacity: false)
-                        .labelsHidden()
-                    }
-
-                    HStack {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        Text("主页壁纸模糊度")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                        Spacer()
-                        Text("\(Int(homeWallpaperBlur))")
-                            .font(BeansFont.appFont(12))
-                            .foregroundStyle(Color.beansComment)
-                    }
-                    Slider(value: $homeWallpaperBlur, in: 0...30, step: 1)
-                        .tint(Color.beansAmber)
-                    TextEditor(text: $homeGreetingText)
-                        .font(BeansFont.appFont(14))
-                        .frame(minHeight: 88, maxHeight: 180)
-                        .padding(6)
-                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay {
-                            if homeGreetingText.isEmpty {
-                                Text(LocalizedStringKey("留空自动显示早上好/下午好/晚上好"))
-                                    .font(BeansFont.appFont(13))
-                                    .foregroundStyle(Color.beansComment.opacity(0.8))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 14)
-                                    .allowsHitTesting(false)
-                            }
-                        }
-                    VStack(spacing: 8) {
-                        HStack {
-                            Text("文字大小")
-                            Spacer()
-                            Text("\(Int(homeGreetingSize))")
-                                .foregroundStyle(Color.beansComment)
-                        }
-                        Slider(value: $homeGreetingSize, in: 20...64, step: 1)
-                        HStack {
-                            Text("标题区高度")
-                            Spacer()
-                            Text(homeGreetingHeight <= 0 ? "自动" : "\(Int(homeGreetingHeight))")
-                                .foregroundStyle(Color.beansComment)
-                        }
-                        Slider(value: $homeGreetingHeight, in: 0...260, step: 1)
-                    }
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansLabel)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle("开启文字背景发光", isOn: $homeGreetingGlowEnabled)
-                        HStack {
-                            Text("发光强度")
-                            Spacer()
-                            Text("\(Int(homeGreetingGlowIntensity * 100))%")
-                                .foregroundStyle(Color.beansComment)
-                        }
-                        Slider(value: $homeGreetingGlowIntensity, in: 0...2, step: 0.01)
-                            .tint(Color.beansAmber)
-                            .disabled(!homeGreetingGlowEnabled)
-                    }
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansLabel)
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Image(systemName: "textformat")
-                                .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            Text("问候语专属字体")
-                            Spacer()
-                            Text(LocalizedStringKey(homeGreetingFontName.isEmpty ? "跟随全局" : "已设置"))
-                                .foregroundStyle(Color.beansComment)
-                        }
-                        HStack(spacing: 10) {
-                            Button {
-                                showGreetingFontImporter = true
-                            } label: {
-                                Label("选择字体", systemImage: "text.badge.plus")
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(Color.beansAmber)
-                            if !homeGreetingFontName.isEmpty {
-                                Button("清除专属字体") {
-                                    FontManager.clearGreeting()
-                                    homeGreetingFontName = ""
-                                    BeansHaptics.select()
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(Color.beansComment)
-                            }
-                        }
-                        Text("仅主页问候语使用该字体；清除后跟随全局字体，没有全局字体时使用系统字体。")
-                            .font(BeansFont.appFont(11))
-                            .foregroundStyle(Color.beansComment)
-                    }
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansLabel)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle("显示底部横线", isOn: $homeGreetingUnderline)
-                        Toggle("开启上下渐变字", isOn: $homeGreetingGradient)
-                        if homeGreetingGradient {
-                            ColorPicker("渐变起始颜色", selection: Binding(
-                                get: { Color(hex: homeGreetingGradientStartHex) ?? (Color(hex: homeGreetingColorHex) ?? Color.beansLabel) },
-                                set: { homeGreetingGradientStartHex = $0.hexString }
-                            ), supportsOpacity: false)
-                            ColorPicker("渐变结束颜色", selection: Binding(
-                                get: { Color(hex: homeGreetingGradientEndHex) ?? (Color(hex: homeGreetingColorHex) ?? Color.beansLabel) },
-                                set: { homeGreetingGradientEndHex = $0.hexString }
-                            ), supportsOpacity: false)
-                        }
-                    }
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansLabel)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("逐行调节")
-                            .font(BeansFont.appFont(13, .semibold))
-                            .foregroundStyle(Color.beansLabel)
-                        ForEach(Array(homeGreetingLines.prefix(3).enumerated()), id: \.offset) { index, line in
-                            VStack(alignment: .leading, spacing: 7) {
-                                HStack {
-                                    Text(String(format: NSLocalizedString("第%d行", comment: ""), index + 1))
-                                        .font(BeansFont.appFont(12, .semibold))
-                                    Text(line.isEmpty ? "空行" : line)
-                                        .font(BeansFont.appFont(11))
-                                        .foregroundStyle(Color.beansComment)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Button("跟随全局") {
-                                        resetGreetingLineStyle(index)
-                                    }
-                                    .font(BeansFont.appFont(11, .medium))
-                                    .foregroundStyle(Color.beansAmber)
-                                    .buttonStyle(.plain)
-                                }
-                                HStack {
-                                    Text("字号")
-                                    Spacer()
-                                    Text("\(Int(greetingLineSizeBinding(index).wrappedValue))")
-                                        .foregroundStyle(Color.beansComment)
-                                }
-                                Slider(value: greetingLineSizeBinding(index), in: 12...80, step: 1)
-                                    .tint(Color.beansAmber)
-                                HStack(spacing: 12) {
-                                    ColorPicker("颜色", selection: greetingLineColorBinding(index), supportsOpacity: false)
-                                    Spacer()
-                                    Text("上下偏移 \(Int(greetingLineOffsetBinding(index).wrappedValue))")
-                                        .foregroundStyle(Color.beansComment)
-                                }
-                                Slider(value: greetingLineOffsetBinding(index), in: -80...80, step: 1)
-                                    .tint(Color.beansAmber)
-                                if homeGreetingGradient {
-                                    HStack(spacing: 12) {
-                                        ColorPicker("渐变起始", selection: greetingLineGradientStartBinding(index), supportsOpacity: false)
-                                        Spacer()
-                                        ColorPicker("渐变结束", selection: greetingLineGradientEndBinding(index), supportsOpacity: false)
-                                    }
-                                }
-                            }
-                            .padding(10)
-                            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                    }
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansLabel)
-                }
-
-                }
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -2045,203 +2109,54 @@ struct SettingsView: View {
                     }
                     .font(BeansFont.appFont(12))
                     Slider(value: $homeWallpaperBlur, in: 0...30, step: 1)
-                        .tint(Color.beansAmber)
+                        .tint(settingsRed)
                 }
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                Toggle("隐藏主页用户名", isOn: $homeHideUsername)
-                    .font(BeansFont.appFont(13))
-                Toggle("隐藏所有界面排序按钮", isOn: $homeHeaderHideSort)
-                    .font(BeansFont.appFont(13))
-                Toggle("隐藏主页刷新按钮", isOn: $homeHeaderHideRefresh)
-                    .font(BeansFont.appFont(13))
-
-                HStack {
-                    Image(systemName: "textformat")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("全局字体")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Text(FontManager.installedFontName ?? "系统默认")
-                        .font(BeansFont.appFont(12))
-                        .foregroundStyle(Color.beansComment)
-                }
-                HStack(spacing: 12) {
-                    Button {
-                        showFontImporter = true
-                    } label: {
-                        Text("上传字体")
-                            .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                    .background { BeansSurface(shape: Capsule()) }
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        FontManager.clear()
-                        BeansHaptics.select()
-                        ToastCenter.shared.show("已恢复系统默认字体")
-                    } label: {
-                        Text("恢复默认字体")
-                            .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansAmber)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                    .background { BeansSurface(shape: Capsule()) }
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                }
-            }
-            .padding(16)
-            .background {
-                        BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-            .beansCardShadow(radius: 9, y: 3)
+    }
+
+    // MARK: 播放与音效
+
+    @ViewBuilder
+    private var playbackGroup: some View {
+        if settingsMatches(["音源与音质", "音源", "音质", "第三方", "播放来源", "播放设置", "播放", "均衡器", "触感", "自动播放"]) {
+            settingsGroup("播放与音效") {
+                if settingsMatches(["音源与音质", "音源", "音质", "第三方", "播放来源"]) {
+                    settingsExpandRow(icon: "waveform", title: "音源与音质", subtitle: connectionAwareQuality ? "已按 Wi-Fi / 蜂窝网络分别选择" : "第三方音源 \(customSourceCount) 个", expanded: sourceQualityExpanded || isSearchingSettings) {
+                        toggleSettings($sourceQualityExpanded)
+                    }
+                    if sourceQualityExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            sourceQualityContent
+                        }
+                    }
+                }
+                if settingsMatches(["音源与音质", "音源", "音质", "第三方", "播放来源"]) && settingsMatches(["播放设置", "播放", "触感", "自动播放"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["播放设置", "播放", "触感", "自动播放"]) {
+                    settingsExpandRow(icon: "play.circle.fill", title: "播放设置", expanded: playbackExpanded || isSearchingSettings) {
+                        toggleSettings($playbackExpanded)
+                    }
+                    if playbackExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            playbackSettingsContent
+                        }
+                    }
+                }
+                if settingsMatches(["播放设置", "播放", "触感", "自动播放"]) && settingsMatches(["均衡器"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["均衡器"]) {
+                    settingsRow(icon: "slider.horizontal.3", title: "均衡器", value: equalizer.isEnabled ? "已开启" : "已关闭") {
+                        showEqualizer = true
+                    }
+                }
             }
         }
     }
 
-    /// 播放与歌词设置。
-    private var equalizerSection: some View {
-        Button {
-            BeansHaptics.select()
-            showEqualizer = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(beansLocalized("均衡器", "Equalizer"))
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Text(beansLocalized("调节低音、人声与高音", "Adjust bass, vocals, and treble"))
-                        .font(BeansFont.appFont(11))
-                        .foregroundStyle(Color.beansComment)
-                }
-                Spacer()
-                Text(equalizer.isEnabled ? beansLocalized("已开启", "On") : beansLocalized("已关闭", "Off"))
-                    .font(BeansFont.appFont(12, .medium))
-                    .foregroundStyle(equalizer.isEnabled ? Color.beansAmber : Color.beansComment)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.beansComment.opacity(0.6))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background {
-                BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
-    }
-
-    private var playbackSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    playbackExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("播放设置")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                    Image(systemName: playbackExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPressButtonStyle(scale: 0.98))
-
-            if playbackExpanded {
-            VStack(spacing: 14) {
-                Toggle(isOn: $mixesWithOthers) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("与其他音频同时播放")
-                                .font(BeansFont.appFont(14))
-                                .foregroundStyle(Color.beansLabel)
-                        }
-                    }
-                }
-                .toggleStyle(.switch)
-                .tint(Color.beansAmber)
-                .onChange(of: mixesWithOthers) { value in
-                    PlayerManager.applyAudioMixPreference(value)
-                }
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                HStack(spacing: 12) {
-                    Image(systemName: "speedometer")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("120Hz 高刷新")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                }
-                .onAppear {
-                    enableHighRefresh = true
-                    HighRefreshKeeper.shared.configure(enabled: true)
-                }
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                Toggle(isOn: $autoResumeLastPlayback) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "play.square.stack.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(beansLocalized("启动时自动播放上次歌曲", "Auto-play the last song on launch"))
-                                .font(BeansFont.appFont(14))
-                                .foregroundStyle(Color.beansLabel)
-                            Text(beansLocalized("打开软件后自动恢复上次未播放完的歌曲", "Automatically resume the last unfinished song when the app starts."))
-                                .font(BeansFont.appFont(11))
-                                .foregroundStyle(Color.beansComment)
-                        }
-                    }
-                }
-                .toggleStyle(.switch)
-                .tint(Color.beansAmber)
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
+    private var sourceQualityContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
                 playbackQualitySection
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
@@ -2250,67 +2165,14 @@ struct SettingsView: View {
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
 
-                Toggle(isOn: $autoSwitchPlatformOnFailure) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "arrow.left.arrow.right")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(AutoSwitchPlatformOnFailure.displayName)
-                                .font(BeansFont.appFont(14))
-                                .foregroundStyle(Color.beansLabel)
-                            Text(AutoSwitchPlatformOnFailure.hint)
-                                .font(BeansFont.appFont(11))
-                                .foregroundStyle(Color.beansComment)
-                        }
-                    }
-                }
-                .toggleStyle(.switch)
-                .tint(Color.beansAmber)
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
                 connectionAwareQualitySection
 
                 Divider().overlay(Color.beansComment.opacity(0.15))
 
-                Toggle(isOn: $hapticsEnabled) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "iphone.radiowaves.left.and.right")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        Text(beansLocalized("触感反馈", "Haptic Feedback"))
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                }
-                .toggleStyle(.switch)
-                .tint(Color.beansAmber)
-
-                Divider().overlay(Color.beansComment.opacity(0.15))
-
-                Toggle(isOn: $showThirdPartyVIPNotice) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "bell.badge.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(beansLocalized("第三方播放会员歌提醒", "VIP song notice for third-party playback"))
-                                .font(BeansFont.appFont(14))
-                                .foregroundStyle(Color.beansLabel)
-                        }
-                    }
-                }
-                .toggleStyle(.switch)
-                .tint(Color.beansAmber)
-
                 HStack(spacing: 10) {
                     Image(systemName: "shippingbox.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                        .foregroundStyle(settingsRed)
                     Text(beansLocalized("第三方音源", "Third-party Sources"))
                         .font(BeansFont.appFont(13, .semibold))
                         .foregroundStyle(Color.beansLabel)
@@ -2340,7 +2202,7 @@ struct SettingsView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 14))
-                            .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
+                            .foregroundStyle(settingsRed)
                             .frame(width: 28)
                         Text(thirdPartyAudioQualityTitle)
                             .font(BeansFont.appFont(13, .semibold))
@@ -2380,16 +2242,16 @@ struct SettingsView: View {
                                         }
                                     }
                                     .font(BeansFont.appFont(12, selected ? .semibold : .medium))
-                                    .foregroundStyle(selected ? Color.beansAmber : Color.beansLabel)
+                                    .foregroundStyle(selected ? settingsRed : Color.beansLabel)
                                     .padding(.horizontal, 12)
                                     .frame(height: 31)
                                     .background {
                                         Capsule()
-                                            .fill(selected ? Color.beansAmber.opacity(0.14) : Color.beansLabel.opacity(0.055))
+                                            .fill(selected ? settingsRed.opacity(0.10) : Color.beansLabel.opacity(0.055))
                                     }
                                     .overlay {
                                         Capsule()
-                                            .strokeBorder(selected ? Color.beansAmber.opacity(0.42) : Color.beansLabel.opacity(0.08), lineWidth: 0.8)
+                                            .strokeBorder(selected ? settingsRed.opacity(0.45) : Color.beansLabel.opacity(0.08), lineWidth: 0.8)
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -2402,119 +2264,476 @@ struct SettingsView: View {
                         .font(BeansFont.appFont(11))
                         .foregroundStyle(Color.beansComment)
                 }
+        }
+        .task(id: thirdPartyAudioQualityOptionsSignature) {
+            normalizeThirdPartyAudioQualitySelection()
+        }
+    }
 
+    private var playbackSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+                Toggle(isOn: $mixesWithOthers) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("与其他音频同时播放")
+                                .font(BeansFont.appFont(14))
+                                .foregroundStyle(Color.beansLabel)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(settingsRed)
+                .onChange(of: mixesWithOthers) { value in
+                    PlayerManager.applyAudioMixPreference(value)
+                }
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                Toggle(isOn: $autoResumeLastPlayback) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "play.square.stack.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(beansLocalized("启动时自动播放上次歌曲", "Auto-play the last song on launch"))
+                                .font(BeansFont.appFont(14))
+                                .foregroundStyle(Color.beansLabel)
+                            Text(beansLocalized("打开软件后自动恢复上次未播放完的歌曲", "Automatically resume the last unfinished song when the app starts."))
+                                .font(BeansFont.appFont(11))
+                                .foregroundStyle(Color.beansComment)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(settingsRed)
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                Toggle(isOn: $autoSwitchPlatformOnFailure) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: 14))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AutoSwitchPlatformOnFailure.displayName)
+                                .font(BeansFont.appFont(14))
+                                .foregroundStyle(Color.beansLabel)
+                            Text(AutoSwitchPlatformOnFailure.hint)
+                                .font(BeansFont.appFont(11))
+                                .foregroundStyle(Color.beansComment)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(settingsRed)
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                Toggle(isOn: $hapticsEnabled) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 14))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        Text(beansLocalized("触感反馈", "Haptic Feedback"))
+                            .font(BeansFont.appFont(14))
+                            .foregroundStyle(Color.beansLabel)
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(settingsRed)
+
+                Divider().overlay(Color.beansComment.opacity(0.15))
+
+                Toggle(isOn: $showThirdPartyVIPNotice) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bell.badge.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(settingsRed)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(beansLocalized("第三方播放会员歌提醒", "VIP song notice for third-party playback"))
+                                .font(BeansFont.appFont(14))
+                                .foregroundStyle(Color.beansLabel)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .tint(settingsRed)
+        }
+    }
+
+    // MARK: 数据管理
+
+    @ViewBuilder
+    private var dataGroup: some View {
+        if settingsMatches(["备份与恢复", "备份", "恢复", "导入", "导出"]) {
+            settingsGroup("数据管理") {
+                settingsExpandRow(icon: "externaldrive.fill", title: "备份与恢复", expanded: backupExpanded || isSearchingSettings) {
+                    toggleSettings($backupExpanded)
+                }
+                if backupExpanded || isSearchingSettings {
+                    settingsExpanded {
+                        VStack(alignment: .leading, spacing: 10) {
+            VStack(spacing: 10) {
+                Toggle("备份登录信息", isOn: $backupIncludeAccounts)
+                    .tint(settingsRed)
+                    .font(BeansFont.appFont(13))
+                Divider().opacity(0.35)
+                Toggle("备份壁纸图片", isOn: $backupIncludeWallpapers)
+                    .tint(settingsRed)
+                    .font(BeansFont.appFont(13))
+                Divider().opacity(0.35)
+                Text("默认不带账号登录信息；关闭壁纸后只备份普通设置，不写入壁纸图片数据")
+                    .font(BeansFont.appFont(11))
+                    .foregroundStyle(Color.beansComment)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
-            .background {
-                                BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            HStack(spacing: 10) {
+                backupActionButton(icon: "square.and.arrow.up", title: "导出备份") {
+                    BeansHaptics.tap()
+                    exportBackup(includeAccounts: backupIncludeAccounts, includeWallpapers: backupIncludeWallpapers)
+                }
+                backupActionButton(icon: "square.and.arrow.down", title: "导入恢复") {
+                    BeansHaptics.tap()
+                    showRestorePicker = true
+                }
             }
-            .beansCardShadow(radius: 9, y: 3)
-            .transition(.opacity.combined(with: .move(edge: .top)))
-            .task(id: thirdPartyAudioQualityOptionsSignature) {
-                normalizeThirdPartyAudioQualitySelection()
+            if let backupMessage {
+                Text(backupMessage)
+                    .font(BeansFont.appFont(11))
+                    .foregroundStyle(Color.beansComment)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+                        }
+                    }
+                }
             }
         }
     }
 
-    /// 关于 LeHe Music：应用信息、免责声明与开源说明
-    private var aboutCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "info.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color.beansHighlight)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(isEnglish ? "About LeHe Music" : "关于 LeHe Music")
-                        .font(BeansFont.appFont(15, .bold))
+    // MARK: 关于与支持
+
+    private func checkForUpdate() {
+        guard !checkingUpdate else { return }
+        checkingUpdate = true
+        Task {
+            let result = await UpdateChecker.checkNow()
+            await MainActor.run {
+                checkingUpdate = false
+                updateResult = result
+                if case .update(let info) = result {
+                    pendingUpdateInfo = info
+                    if let assetURL = info.assetURL {
+                        startAutoDownload(info: info, assetURL: assetURL)
+                    } else {
+                        showUpdateResult = true
+                    }
+                } else {
+                    showUpdateResult = true
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var aboutGroup: some View {
+        if settingsMatches(["更新日志", "检查更新", "更新地址", "问题反馈", "交流群", "诊断与日志", "日志", "缓存清理", "缓存", "自愿赞助", "赞助", "关于 LeHe Music", "关于", "免责声明", "运行环境"]) {
+            settingsGroup("关于与支持") {
+                if settingsMatches(["更新日志"]) {
+                    settingsRow(icon: "clock.arrow.circlepath", title: "更新日志", value: "v\(ChangelogStore.currentVersion)") {
+                        showChangelog = true
+                    }
+                }
+                if settingsMatches(["更新日志"]) && settingsMatches(["检查更新"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["检查更新"]) {
+                    settingsRow(icon: checkingUpdate ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill", title: checkingUpdate ? "正在检查…" : "检查更新") {
+                        checkForUpdate()
+                    }
+                }
+                if settingsMatches(["检查更新"]) && settingsMatches(["更新地址"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["更新地址"]) {
+                    settingsRow(icon: "arrow.up.circle.fill", title: "更新地址", subtitle: "GitHub：LeHe45/LeHe-Music", chevron: "arrow.up.right") {
+                        if let url = URL(string: "https://github.com/LeHe45/LeHe-Music") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                }
+                if settingsMatches(["更新地址"]) && settingsMatches(["问题反馈", "反馈"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["问题反馈", "反馈"]) {
+                    settingsRow(icon: "exclamationmark.bubble.fill", title: "问题反馈", subtitle: "在 GitHub 提交问题与建议", chevron: "arrow.up.forward.app") {
+                        if let url = URL(string: "https://github.com/LeHe45/LeHe-Music/issues") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                }
+                if settingsMatches(["问题反馈", "反馈"]) && settingsMatches(["交流群", "QQ群"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["交流群", "QQ群"]) {
+                    settingsRow(icon: "person.2.fill", title: "交流群", subtitle: "乐何开源项目社区 · 点击加入 QQ 群", chevron: "arrow.up.forward.app") {
+                        if let url = URL(string: "https://qun.qq.com/universal-share/share?ac=1&authKey=Wjg5HsFbYeJ%2BOrxIlccPk17qsT3BXfXb4dqSm5ul8pVJOrYD5NSU3yTwkguC%2FTJA&busi_data=eyJncm91cENvZGUiOiIxMTAxMTY2NzIyIiwidG9rZW4iOiJzSDRYWHFGc2h4K0t3Qk05NkIzaG5sQkltSXhPL1dEWFd4UFlyR3B2bERxdXFlTWl1aEd5dWo4SkpzaVluSDUrIiwidWluIjoiMjE1MDY4NzU3OCJ9&data=cj8a94ijw8JCRej6QpDgDILN658Ud96fOwDjMaN5dpvQ6NK5k6LBCdTNvE0e8-QBD3kyzuwuUo_PQFf9tNJ1yg&svctype=4&tempid=h5_group_info") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                }
+                if settingsMatches(["交流群", "QQ群"]) && settingsMatches(["诊断与日志", "日志"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["诊断与日志", "日志"]) {
+                    settingsExpandRow(icon: "doc.text.magnifyingglass", title: "诊断与日志", expanded: logExpanded || isSearchingSettings) {
+                        toggleSettings($logExpanded)
+                    }
+                    if logExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            HStack(spacing: 10) {
+                                logActionButton(icon: "doc.text.magnifyingglass", title: "查看日志") {
+                                    showLogViewer = true
+                                }
+                                logActionButton(icon: "trash", title: "清空日志") {
+                                    BeansLogger.shared.clear()
+                                    ToastCenter.shared.show("日志已清空")
+                                }
+                            }
+                        }
+                    }
+                }
+                if settingsMatches(["诊断与日志", "日志"]) && settingsMatches(["缓存清理", "缓存"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["缓存清理", "缓存"]) {
+                    settingsExpandRow(icon: "externaldrive.fill", title: "缓存清理", value: AppCacheCleanup.formatted(cacheSnapshot.totalDiskBytes), expanded: cacheExpanded || isSearchingSettings) {
+                        toggleSettings($cacheExpanded)
+                        if cacheExpanded {
+                            refreshCacheSnapshot()
+                        }
+                    }
+                    if cacheExpanded || isSearchingSettings {
+                        settingsExpanded {
+                VStack(spacing: 0) {
+                    ForEach(cacheSnapshot.categories) { info in
+                        cacheCategoryRow(info)
+                        if info.category != cacheSnapshot.categories.last?.category {
+                            Divider().opacity(0.35)
+                        }
+                    }
+                    Divider().opacity(0.35)
+                    Button {
+                        BeansHaptics.tap()
+                        showClearAllCacheConfirm = true
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "trash")
+                                .foregroundStyle(Color.red)
+                            Text("清理全部缓存")
+                                .font(BeansFont.appFont(14, .semibold))
+                                .foregroundStyle(Color.red)
+                            Spacer()
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundStyle(Color.red.opacity(0.7))
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .alert("清理全部缓存", isPresented: $showClearAllCacheConfirm) {
+                    Button("清理", role: .destructive) {
+                        AppCacheCleanup.clearAll()
+                        refreshCacheSnapshot()
+                        ToastCenter.shared.show("全部缓存已清理")
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("将清理封面图片、首页与详情数据、诊断日志。下载的歌曲、本地歌单与登录信息不受影响。")
+                }
+                        }
+                    }
+                }
+                if settingsMatches(["缓存清理", "缓存"]) && settingsMatches(["自愿赞助", "赞助"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["自愿赞助", "赞助"]) {
+                    settingsExpandRow(icon: "heart.circle.fill", title: "自愿赞助", subtitle: donationExpanded ? "点击收起赞助信息" : "点击展开赞助信息", expanded: donationExpanded || isSearchingSettings) {
+                        toggleSettings($donationExpanded)
+                    }
+                    if donationExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            VStack(alignment: .leading, spacing: 16) {
+                Image("DonationQR")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 300)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.beansComment.opacity(0.14), lineWidth: 0.8)
+                }
+
+                Button {
+                    openWeChatPayment()
+                } label: {
+                    Label("打开微信", systemImage: "arrow.up.forward.app")
+                        .font(BeansFont.appFont(13, .semibold))
+                        .foregroundStyle(settingsRed)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(settingsRed.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+
+                VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("赞助人员")
+                        .font(BeansFont.appFont(14, .semibold))
                         .foregroundStyle(Color.beansLabel)
-                    Text(appVersionText)
+                    Spacer()
+                    Text("按金额排序")
                         .font(BeansFont.appFont(11))
                         .foregroundStyle(Color.beansComment)
                 }
-                Spacer()
-            }
 
+                ForEach(displayedDonors.indices, id: \.self) { index in
+                    let donor = displayedDonors[index]
+                    HStack(spacing: 10) {
+                        Text("\(index + 1)")
+                            .font(BeansFont.appFont(13, .bold))
+                            .foregroundStyle(index == 0 ? settingsRed : Color.beansComment)
+                            .frame(width: 24, height: 24)
+                            .background(
+                                (index == 0 ? settingsRed : Color.beansComment).opacity(index == 0 ? 0.16 : 0.08),
+                                in: Circle()
+                            )
+                        Text(donor.name)
+                            .font(BeansFont.appFont(13, .medium))
+                            .foregroundStyle(Color.beansLabel)
+                        Spacer()
+                        Text(String(format: "¥ %.2f", donor.amount))
+                            .font(BeansFont.appFont(13, .semibold))
+                            .foregroundStyle(index == 0 ? settingsRed : Color.beansLabel)
+                    }
+                    if index < displayedDonors.count - 1 {
+                        Divider().overlay(Color.beansComment.opacity(0.12))
+                    }
+                }
+                }
+                            }
+                        }
+                    }
+                }
+                if settingsMatches(["自愿赞助", "赞助"]) && settingsMatches(["关于 LeHe Music", "关于"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["关于 LeHe Music", "关于"]) {
+                    settingsExpandRow(icon: "info.circle.fill", title: isEnglish ? "About LeHe Music" : "关于 LeHe Music", subtitle: appVersionText, expanded: aboutExpanded || isSearchingSettings) {
+                        toggleSettings($aboutExpanded)
+                    }
+                    if aboutExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            aboutInfoContent
+                        }
+                    }
+                }
+                if settingsMatches(["关于 LeHe Music", "关于"]) && settingsMatches(["免责声明"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["免责声明"]) {
+                    settingsExpandRow(icon: "exclamationmark.triangle.fill", title: isEnglish ? "Disclaimer" : "免责声明", expanded: aboutDisclaimerExpanded || isSearchingSettings) {
+                        toggleSettings($aboutDisclaimerExpanded)
+                    }
+                    if aboutDisclaimerExpanded || isSearchingSettings {
+                        settingsExpanded {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(leheDisclaimerItems.enumerated()), id: \.offset) { index, item in
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text("\(index + 1).")
+                                            .font(BeansFont.appFont(13, .semibold))
+                                            .foregroundStyle(settingsRed)
+                                        Text(item)
+                                            .font(BeansFont.appFont(13))
+                                            .foregroundStyle(Color.beansSecondary)
+                                            .lineSpacing(4)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if settingsMatches(["免责声明"]) && settingsMatches(["运行环境"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["运行环境"]) {
+                    settingsExpandRow(icon: "iphone", title: "运行环境", expanded: runtimeExpanded || isSearchingSettings) {
+                        toggleSettings($runtimeExpanded)
+                    }
+                    if runtimeExpanded || isSearchingSettings {
+                        settingsExpanded {
+                VStack(spacing: 10) {
+                    runtimeRow(title: "设备", value: RuntimeEnvironmentInfo.device)
+                    Divider().opacity(0.35)
+                    runtimeRow(title: "系统", value: RuntimeEnvironmentInfo.system)
+                    Divider().opacity(0.35)
+                    runtimeRow(title: "版本", value: RuntimeEnvironmentInfo.appVersion)
+                    Divider().opacity(0.35)
+                    runtimeRow(title: "界面尺寸", value: RuntimeEnvironmentInfo.screenSize)
+                    Divider().opacity(0.35)
+                    runtimeRow(title: "设备标识", value: RuntimeEnvironmentInfo.deviceIdentifier)
+                }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var aboutInfoContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Text(isEnglish ? "Developer: 乐何 (LeHe)" : "开发者：乐何（LeHe）")
                 .font(BeansFont.appFont(13, .semibold))
                 .foregroundStyle(Color.beansLabel)
-
             Text(isEnglish ? "LeHe Music is a third-party music player that aggregates NetEase Cloud Music, QQ Music, and Kugou Music, supporting playlist sync, lyrics, downloads, local playlists, and third-party sources. It is based on an open-source project (MIT License) and is for personal learning and communication only." : "LeHe Music 是一款聚合网易云音乐、QQ音乐、酷狗音乐的第三方音乐播放器，支持歌单同步、歌词、下载、本地歌单与第三方音源；基于开源项目（MIT License）二次开发，仅供个人学习交流。")
                 .font(BeansFont.appFont(13))
                 .foregroundStyle(Color.beansSecondary)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-
+            Divider().overlay(Color.beansComment.opacity(0.16))
+            Text(isEnglish ? "Based on an open-source project (MIT License)." : "基于开源项目（MIT License）二次开发。")
+                .font(BeansFont.appFont(12))
+                .foregroundStyle(Color.beansComment)
             Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                    aboutDisclaimerExpanded.toggle()
+                BeansHaptics.tap()
+                if let url = URL(string: "https://github.com/LeHe45/LeHe-Music") {
+                    UIApplication.shared.open(url)
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Text(isEnglish ? "Disclaimer" : "免责声明")
-                        .font(BeansFont.appFont(14, .semibold))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Text(aboutDisclaimerExpanded ? (isEnglish ? "Tap to collapse" : "点击收起") : (isEnglish ? "Tap to expand" : "点击展开"))
-                        .font(BeansFont.appFont(11))
-                        .foregroundStyle(Color.beansComment)
-                    Image(systemName: aboutDisclaimerExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.beansComment)
+                HStack(spacing: 6) {
+                    Image(systemName: "link")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("github.com/LeHe45/LeHe-Music")
+                        .font(BeansFont.appFont(12, .semibold))
                 }
+                .foregroundStyle(settingsRed)
             }
             .buttonStyle(.plain)
-
-            if aboutDisclaimerExpanded {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(leheDisclaimerItems.enumerated()), id: \.offset) { index, item in
-                        HStack(alignment: .top, spacing: 8) {
-                            Text("\(index + 1).")
-                                .font(BeansFont.appFont(13, .semibold))
-                                .foregroundStyle(Color.beansHighlight)
-                            Text(item)
-                                .font(BeansFont.appFont(13))
-                                .foregroundStyle(Color.beansSecondary)
-                                .lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-
-            Divider()
-                .overlay(Color.beansComment.opacity(0.16))
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(isEnglish ? "Based on an open-source project (MIT License)." : "基于开源项目（MIT License）二次开发。")
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansComment)
-                Button {
-                    BeansHaptics.tap()
-                    if let url = URL(string: "https://github.com/LeHe45/LeHe-Music") {
-                        UIApplication.shared.open(url)
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "link")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("github.com/LeHe45/LeHe-Music")
-                            .font(BeansFont.appFont(12, .semibold))
-                    }
-                    .foregroundStyle(Color.beansHighlight)
-                }
-                .buttonStyle(.plain)
-                Text(isEnglish ? "Contact: GitHub @LeHe45" : "联系方式：GitHub @LeHe45")
-                    .font(BeansFont.appFont(12))
-                    .foregroundStyle(Color.beansComment)
-            }
+            Text(isEnglish ? "Contact: GitHub @LeHe45" : "联系方式：GitHub @LeHe45")
+                .font(BeansFont.appFont(12))
+                .foregroundStyle(Color.beansComment)
         }
-        .padding(16)
-        .background {
-            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .beansCardShadow(radius: 9, y: 3)
     }
+
 
     private var leheDisclaimerItems: [String] {
         if isEnglish {
@@ -2537,220 +2756,6 @@ struct SettingsView: View {
         ]
     }
 
-    /// 更新地址 + 检查更新（GitHub 项目，可点击交互）
-    private var updateLinkCard: some View {
-        VStack(spacing: 0) {
-            Button {
-                BeansHaptics.tap()
-                if let url = URL(string: "https://github.com/LeHe45/LeHe-Music") {
-                    UIApplication.shared.open(url)
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.beansHighlight)
-                        .frame(width: 26)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("更新地址")
-                            .font(BeansFont.appFont(14, .semibold))
-                            .foregroundStyle(Color.beansLabel)
-                        Text("GitHub：LeHe45/LeHe-Music")
-                            .font(BeansFont.appFont(11))
-                            .foregroundStyle(Color.beansComment)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.beansComment)
-                }
-                .padding(16)
-            }
-            .buttonStyle(.plain)
-
-            Divider()
-                .overlay(Color.beansComment.opacity(0.16))
-                .padding(.horizontal, 16)
-
-            Button {
-                BeansHaptics.tap()
-                guard !checkingUpdate else { return }
-                checkingUpdate = true
-                Task {
-                    let result = await UpdateChecker.checkNow()
-                    await MainActor.run {
-                        checkingUpdate = false
-                        updateResult = result
-                        if case .update(let info) = result {
-                            pendingUpdateInfo = info
-                            if let assetURL = info.assetURL {
-                                startAutoDownload(info: info, assetURL: assetURL)
-                            } else {
-                                showUpdateResult = true
-                            }
-                        } else {
-                            showUpdateResult = true
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: checkingUpdate ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.beansHighlight)
-                        .frame(width: 26)
-                        .rotationEffect(.degrees(checkingUpdate ? 360 : 0))
-                        .animation(checkingUpdate ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: checkingUpdate)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(checkingUpdate ? "正在检查…" : "检查更新")
-                            .font(BeansFont.appFont(14, .semibold))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                }
-                .padding(16)
-            }
-            .buttonStyle(.plain)
-            .disabled(checkingUpdate)
-        }
-        .background {
-            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .beansCardShadow(radius: 9, y: 3)
-    }
-
-    /// 交流群入口（QQ 群：乐何开源项目社区）
-    private var communityCard: some View {
-        Button {
-            BeansHaptics.tap()
-            if let url = URL(string: "https://qun.qq.com/universal-share/share?ac=1&authKey=Wjg5HsFbYeJ%2BOrxIlccPk17qsT3BXfXb4dqSm5ul8pVJOrYD5NSU3yTwkguC%2FTJA&busi_data=eyJncm91cENvZGUiOiIxMTAxMTY2NzIyIiwidG9rZW4iOiJzSDRYWHFGc2h4K0t3Qk05NkIzaG5sQkltSXhPL1dEWFd4UFlyR3B2bERxdXFlTWl1aEd5dWo4SkpzaVluSDUrIiwidWluIjoiMjE1MDY4NzU3OCJ9&data=cj8a94ijw8JCRej6QpDgDILN658Ud96fOwDjMaN5dpvQ6NK5k6LBCdTNvE0e8-QBD3kyzuwuUo_PQFf9tNJ1yg&svctype=4&tempid=h5_group_info") {
-                UIApplication.shared.open(url)
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "person.2.fill")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Color.beansHighlight)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("交流群")
-                        .font(BeansFont.appFont(14, .semibold))
-                        .foregroundStyle(Color.beansLabel)
-                    Text("乐何开源项目社区 · 点击加入 QQ 群")
-                        .font(BeansFont.appFont(11))
-                        .foregroundStyle(Color.beansComment)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.beansComment)
-            }
-            .padding(16)
-            .background {
-                BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-        }
-        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
-        .beansCardShadow(radius: 9, y: 3)
-    }
-
-    /// 我的页底部赞助入口与赞助排行榜
-    private var donationCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                    donationExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "heart.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("自愿赞助")
-                            .font(BeansFont.appFont(15, .bold))
-                            .foregroundStyle(Color.beansLabel)
-                        Text(donationExpanded ? "点击收起赞助信息" : "点击展开赞助信息")
-                            .font(BeansFont.appFont(11))
-                            .foregroundStyle(Color.beansComment)
-                    }
-                    Spacer()
-                    Image(systemName: donationExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.beansComment)
-                }
-            }
-            .buttonStyle(.plain)
-
-            if donationExpanded {
-                Image("DonationQR")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 300)
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.beansComment.opacity(0.14), lineWidth: 0.8)
-                }
-
-                Button {
-                    openWeChatPayment()
-                } label: {
-                    Label("打开微信", systemImage: "arrow.up.forward.app")
-                        .font(BeansFont.appFont(13, .semibold))
-                        .foregroundStyle(Color.beansAmber)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(Color.beansAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(GlassPressButtonStyle(scale: 0.98))
-
-                VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("赞助人员")
-                        .font(BeansFont.appFont(14, .semibold))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Text("按金额排序")
-                        .font(BeansFont.appFont(11))
-                        .foregroundStyle(Color.beansComment)
-                }
-
-                ForEach(displayedDonors.indices, id: \.self) { index in
-                    let donor = displayedDonors[index]
-                    HStack(spacing: 10) {
-                        Text("\(index + 1)")
-                            .font(BeansFont.appFont(13, .bold))
-                            .foregroundStyle(index == 0 ? Color.beansAmber : Color.beansComment)
-                            .frame(width: 24, height: 24)
-                            .background(
-                                (index == 0 ? Color.beansAmber : Color.beansComment).opacity(index == 0 ? 0.16 : 0.08),
-                                in: Circle()
-                            )
-                        Text(donor.name)
-                            .font(BeansFont.appFont(13, .medium))
-                            .foregroundStyle(Color.beansLabel)
-                        Spacer()
-                        Text(String(format: "¥ %.2f", donor.amount))
-                            .font(BeansFont.appFont(13, .semibold))
-                            .foregroundStyle(index == 0 ? Color.beansAmber : Color.beansLabel)
-                    }
-                    if index < displayedDonors.count - 1 {
-                        Divider().overlay(Color.beansComment.opacity(0.12))
-                    }
-                }
-                }
-            }
-        }
-        .padding(16)
-        .background {
-            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .beansCardShadow(radius: 9, y: 3)
-    }
 
     private var displayedDonors: [Donor] {
         Self.donors
@@ -2841,116 +2846,6 @@ struct SettingsView: View {
             .padding(32)
         }
         .transition(.opacity)
-    }
-    /// 关于与支持：应用信息、更新、交流群、赞助与更新日志（设置页最底部）
-    private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: beansLocalized("关于与支持", "About & Support"))
-            aboutCard
-            updateLinkCard
-            communityCard
-            donationCard
-            changelogSection
-        }
-    }
-
-    /// 更新日志入口
-    private var changelogSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                BeansHaptics.tap()
-                showChangelog = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("更新日志")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Text("v\(ChangelogStore.currentVersion)")
-                        .font(BeansFont.appFont(12))
-                        .foregroundStyle(Color.beansComment)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(16)
-                .background {
-                                    BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-            .buttonStyle(.plain)
-            .beansCardShadow(radius: 8, y: 3)
-        }
-    }
-    private var backupSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    backupExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "externaldrive.fill")
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("备份与恢复")
-                            .font(BeansFont.appFont(14))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                    Image(systemName: backupExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.beansComment)
-                }
-                .padding(14)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-            }
-            .buttonStyle(.plain)
-
-            if backupExpanded {
-            VStack(spacing: 10) {
-                Toggle("备份登录信息", isOn: $backupIncludeAccounts)
-                    .tint(Color.beansAmber)
-                    .font(BeansFont.appFont(13))
-                Divider().opacity(0.35)
-                Toggle("备份壁纸图片", isOn: $backupIncludeWallpapers)
-                    .tint(Color.beansAmber)
-                    .font(BeansFont.appFont(13))
-                Divider().opacity(0.35)
-                Text("默认不带账号登录信息；关闭壁纸后只备份普通设置，不写入壁纸图片数据")
-                    .font(BeansFont.appFont(11))
-                    .foregroundStyle(Color.beansComment)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(14)
-            .background {
-                BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            }
-            HStack(spacing: 10) {
-                backupActionButton(icon: "square.and.arrow.up", title: "导出备份") {
-                    BeansHaptics.tap()
-                    exportBackup(includeAccounts: backupIncludeAccounts, includeWallpapers: backupIncludeWallpapers)
-                }
-                backupActionButton(icon: "square.and.arrow.down", title: "导入恢复") {
-                    BeansHaptics.tap()
-                    showRestorePicker = true
-                }
-            }
-            if let backupMessage {
-                Text(backupMessage)
-                    .font(BeansFont.appFont(11))
-                    .foregroundStyle(Color.beansComment)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            }
-        }
     }
 
     private func backupActionButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
@@ -3247,144 +3142,6 @@ struct SettingsView: View {
         return nil
     }
 
-    /// 日志：查看 / 清空（导出入口放在日志查看器右上角）
-    private var logSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "日志")
-            VStack(spacing: 8) {
-                HStack(spacing: 10) {
-                    logActionButton(icon: "doc.text.magnifyingglass", title: "查看日志") {
-                        showLogViewer = true
-                    }
-                    logActionButton(icon: "trash", title: "清空日志") {
-                        BeansLogger.shared.clear()
-                        ToastCenter.shared.show("日志已清空")
-                    }
-                }
-            }
-            .padding(14)
-            .background {
-                BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            }
-        }
-    }
-
-    /// 问题反馈：在 GitHub 提交问题与建议
-    private var feedbackSection: some View {
-        Button {
-            BeansHaptics.tap()
-            if let url = URL(string: "https://github.com/LeHe45/LeHe-Music/issues") {
-                UIApplication.shared.open(url)
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "exclamationmark.bubble.fill")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("问题反馈")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Text("在 GitHub 提交问题与建议")
-                        .font(BeansFont.appFont(11))
-                        .foregroundStyle(Color.beansComment)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.beansComment.opacity(0.6))
-            }
-            .padding(16)
-            .background {
-                BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            }
-        }
-        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
-        .beansCardShadow(radius: 8, y: 3)
-    }
-
-    /// 缓存清理：按真实缓存分类显示大小，可单独清理，也可一键清理全部
-    private var cacheCleanupSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    cacheExpanded.toggle()
-                }
-                if cacheExpanded {
-                    refreshCacheSnapshot()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "externaldrive.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("缓存清理")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Text(AppCacheCleanup.formatted(cacheSnapshot.totalDiskBytes))
-                        .font(BeansFont.appFont(13))
-                        .foregroundStyle(Color.beansComment)
-                    Image(systemName: cacheExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(16)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-            .buttonStyle(.plain)
-            .beansCardShadow(radius: 8, y: 3)
-
-            if cacheExpanded {
-                VStack(spacing: 0) {
-                    ForEach(cacheSnapshot.categories) { info in
-                        cacheCategoryRow(info)
-                        if info.category != cacheSnapshot.categories.last?.category {
-                            Divider().opacity(0.35)
-                        }
-                    }
-                    Divider().opacity(0.35)
-                    Button {
-                        BeansHaptics.tap()
-                        showClearAllCacheConfirm = true
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "trash")
-                                .foregroundStyle(Color.red)
-                            Text("清理全部缓存")
-                                .font(BeansFont.appFont(14, .semibold))
-                                .foregroundStyle(Color.red)
-                            Spacer()
-                            Image(systemName: "arrow.clockwise")
-                                .foregroundStyle(Color.red.opacity(0.7))
-                        }
-                        .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 16)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-                .alert("清理全部缓存", isPresented: $showClearAllCacheConfirm) {
-                    Button("清理", role: .destructive) {
-                        AppCacheCleanup.clearAll()
-                        refreshCacheSnapshot()
-                        ToastCenter.shared.show("全部缓存已清理")
-                    }
-                    Button("取消", role: .cancel) {}
-                } message: {
-                    Text("将清理封面图片、首页与详情数据、诊断日志。下载的歌曲、本地歌单与登录信息不受影响。")
-                }
-            }
-        }
-    }
-
     /// 单个缓存分类行：名称、内存（有才显示）、磁盘大小、只清这一类的垃圾桶按钮
     private func cacheCategoryRow(_ info: CacheCategoryInfo) -> some View {
         HStack(spacing: 12) {
@@ -3423,55 +3180,6 @@ struct SettingsView: View {
         cacheSnapshot = AppCacheCleanup.snapshot()
     }
 
-    /// 运行环境：当前设备的实时信息，仅展示，不采集、不上传
-    private var runtimeSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                BeansHaptics.select()
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    runtimeExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "iphone")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(red: 0.36, green: 0.46, blue: 0.62))
-                        .frame(width: 28)
-                    Text("运行环境")
-                        .font(BeansFont.appFont(14))
-                        .foregroundStyle(Color.beansLabel)
-                    Spacer()
-                    Image(systemName: runtimeExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.beansComment.opacity(0.6))
-                }
-                .padding(16)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-            .buttonStyle(.plain)
-            .beansCardShadow(radius: 8, y: 3)
-
-            if runtimeExpanded {
-                VStack(spacing: 10) {
-                    runtimeRow(title: "设备", value: RuntimeEnvironmentInfo.device)
-                    Divider().opacity(0.35)
-                    runtimeRow(title: "系统", value: RuntimeEnvironmentInfo.system)
-                    Divider().opacity(0.35)
-                    runtimeRow(title: "版本", value: RuntimeEnvironmentInfo.appVersion)
-                    Divider().opacity(0.35)
-                    runtimeRow(title: "界面尺寸", value: RuntimeEnvironmentInfo.screenSize)
-                    Divider().opacity(0.35)
-                    runtimeRow(title: "设备标识", value: RuntimeEnvironmentInfo.deviceIdentifier)
-                }
-                .padding(16)
-                .background {
-                    BeansGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-        }
-    }
 
     private func runtimeRow(title: String, value: String) -> some View {
         HStack {
