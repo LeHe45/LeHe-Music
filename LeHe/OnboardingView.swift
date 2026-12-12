@@ -183,13 +183,13 @@ struct OnboardingView: View {
     private var welcomePage: some View {
         VStack(spacing: 24) {
             Spacer()
-            // LeHe 标志：大号居中展示，红色霓虹光晕
+            // LeHe 标志：大号居中展示，蓝色氛围光晕（匹配新图标）
             ZStack {
-                // 红色氛围光晕
+                // 蓝色氛围光晕
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color(red: 0.95, green: 0.15, blue: 0.25).opacity(0.42), Color.clear],
+                            colors: [Color(red: 0.20, green: 0.45, blue: 0.98).opacity(0.42), Color.clear],
                             center: .center,
                             startRadius: 30,
                             endRadius: 150
@@ -205,7 +205,7 @@ struct OnboardingView: View {
                         RoundedRectangle(cornerRadius: 42, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
                     )
-                    .shadow(color: Color(red: 0.95, green: 0.15, blue: 0.25).opacity(0.55), radius: 30, y: 14)
+                    .shadow(color: Color(red: 0.20, green: 0.45, blue: 0.98).opacity(0.55), radius: 30, y: 14)
                     .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
             }
             .padding(.bottom, 6)
