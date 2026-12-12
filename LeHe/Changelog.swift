@@ -31,22 +31,52 @@ enum ChangelogStore {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 
+    static var currentBuild: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+    }
+
+    /// 已读标记按「版本+build」记：每个新包只弹一次更新说明
+    static var currentVersionBuild: String {
+        currentBuild.isEmpty ? currentVersion : "\(currentVersion) (\(currentBuild))"
+    }
+
     static var lastSeenVersion: String {
         UserDefaults.standard.string(forKey: lastSeenKey) ?? ""
     }
 
     static func markSeen() {
-        UserDefaults.standard.set(currentVersion, forKey: lastSeenKey)
+        UserDefaults.standard.set(currentVersionBuild, forKey: lastSeenKey)
         UserDefaults.standard.synchronize()
     }
 
     static var shouldShowWhatsNew: Bool {
-        lastSeenVersion != currentVersion
+        lastSeenVersion != currentVersionBuild
     }
 
     static var latest: VersionLog? { logs.first }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "1.8.1",
+            version: "1.8.1",
+            title: "新图标、新启动动画与银白玻璃界面",
+            features: [
+                "换上蓝色新图标和新启动动画，白发耳机女孩配蓝色光晕",
+                "全 App 换银白透明玻璃界面，推荐、我的、搜索、设置四页统一，底部迷你播放器和导航栏统一",
+                "设置页重新分组：账号与平台、外观与界面、播放与音效、数据管理、关于与支持，顶部可搜索设置",
+                "高刷新率改成真开关，可在设置里打开或关闭",
+                "搜索页改平台分类：聚合、网易云、QQ、酷狗分开搜，综合、单曲、歌手、专辑、歌单分组显示",
+                "播放器和迷你播放器显示实际出声的平台，一眼看清在放哪家的歌",
+                "三平台歌单广场、排行榜和每日推荐封面收小，一屏能看更多内容"
+            ],
+            fixes: [
+                "修复迷你播放器副标题乱显示歌词和制作人员的问题，固定显示歌手",
+                "修复跨平台兜底播错歌的问题，找不到匹配宁可失败也不播别的歌",
+                "修复酷狗免费歌被误标 VIP 的问题",
+                "修复打开设置闪退的问题",
+                "列表滚动流畅度优化，封面加载更轻快"
+            ]
+        ),
         VersionLog(
             id: "1.5.8",
             version: "1.5.8",
