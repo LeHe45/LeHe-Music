@@ -65,7 +65,7 @@ struct ResolvedDownloadURL {
     let sourceName: String?
 }
 
-// MARK: - 歌曲下载（自动换路：第三方/官方互为兜底）
+// MARK: - 歌曲下载（自动换路重试）
 
 /// 下载歌曲到临时目录（不自动保存到本地）：下载完成后交给播放页弹原生分享，由用户自行选择保存或转发
 @MainActor
