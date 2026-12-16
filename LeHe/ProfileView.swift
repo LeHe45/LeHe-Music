@@ -1482,7 +1482,7 @@ struct SettingsView: View {
     }
 
     private var hasAnySettingsMatch: Bool {
-        settingsMatches(["账号登录", "平台显示", "主题模式", "动态壁纸", "高刷新率", "音源与音质", "播放设置", "均衡器", "备份与恢复", "更新日志", "检查更新", "更新地址", "问题反馈", "交流群", "诊断与日志", "缓存清理", "自愿赞助", "关于 LeHe Music", "免责声明", "运行环境"])
+        settingsMatches(["账号登录", "平台显示", "主题模式", "动态壁纸", "高刷新率", "音源与音质", "播放设置", "均衡器", "备份与恢复", "更新日志", "检查更新", "博客", "更新地址", "问题反馈", "交流群", "诊断与日志", "缓存清理", "自愿赞助", "关于 LeHe Music", "免责声明", "运行环境"])
     }
 
     private var settingsHeader: some View {
@@ -2474,7 +2474,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var aboutGroupContent: some View {
-        if settingsMatches(["更新日志", "检查更新", "更新地址", "问题反馈", "交流群", "诊断与日志", "日志", "缓存清理", "缓存", "自愿赞助", "赞助", "关于 LeHe Music", "关于", "免责声明", "运行环境"]) {
+        if settingsMatches(["更新日志", "检查更新", "博客", "更新地址", "问题反馈", "交流群", "诊断与日志", "日志", "缓存清理", "缓存", "自愿赞助", "赞助", "关于 LeHe Music", "关于", "免责声明", "运行环境"]) {
             settingsGroup("关于与支持") {
                 if settingsMatches(["更新日志"]) {
                     settingsRow(icon: "clock.arrow.circlepath", title: "更新日志", value: "v\(ChangelogStore.currentVersion)") {
@@ -2489,7 +2489,17 @@ struct SettingsView: View {
                         checkForUpdate()
                     }
                 }
-                if settingsMatches(["检查更新"]) && settingsMatches(["更新地址"]) {
+                if settingsMatches(["检查更新"]) && settingsMatches(["博客", "lehe.loc.cc"]) {
+                    settingsDivider()
+                }
+                if settingsMatches(["博客", "lehe.loc.cc"]) {
+                    settingsRow(icon: "snowflake", title: "LeHe 博客", subtitle: "lehe.loc.cc · 公开项目与下载", chevron: "arrow.up.right") {
+                        if let url = URL(string: "https://lehe.loc.cc") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                }
+                if settingsMatches(["博客", "lehe.loc.cc"]) && settingsMatches(["更新地址"]) {
                     settingsDivider()
                 }
                 if settingsMatches(["更新地址"]) {
