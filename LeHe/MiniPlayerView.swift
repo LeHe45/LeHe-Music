@@ -49,7 +49,7 @@ struct MiniPlayerView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 1.5)
-                                .background(Capsule().fill(Color(red: 0.380, green: 0.471, blue: 0.624)))
+                                .background(Capsule().fill(Color(red: 0.93, green: 0.25, blue: 0.22)))
                         }
                         if let source = player.currentPlaybackSource {
                             Text(source.displayName)

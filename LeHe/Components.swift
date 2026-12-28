@@ -184,40 +184,57 @@ struct BeansGlass<S: Shape>: View {
         forceLiquid || uiStyle == .liquid || uiStyle == .nativeClean
     }
 
+    /// 玻璃边缘高光：左上亮、右下淡，模拟真实玻璃受光，不做整圈死白边
+    private var edgeHighlight: LinearGradient {
+        LinearGradient(
+            colors: colorScheme == .dark
+                ? [.white.opacity(0.24), .white.opacity(0.06)]
+                : [.white.opacity(0.80), .white.opacity(0.28)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+    }
+
     var body: some View {
-        if flat {
-            shape
-                .fill(Color.beansCard.opacity(colorScheme == .dark ? 0.72 : 0.82))
-        } else if isLiquid {
-            if #available(iOS 26, *) {
-                GlassEffectContainer {
+        ZStack {
+            if flat {
+                shape
+                    .fill(Color.beansCard.opacity(colorScheme == .dark ? 0.72 : 0.82))
+            } else if isLiquid {
+                if #available(iOS 26, *) {
+                    // 垫一层极淡底色再叠系统液态玻璃：保留透光采样，
+                    // 只压住下层文字透出的重影，不糊成白块
                     shape
-                        .fill(.clear)
-                        .glassEffect(.regular, in: shape)
+                        .fill(Color.beansGlassFill.opacity(0.20))
+                    GlassEffectContainer {
+                        shape
+                            .fill(.clear)
+                            .glassEffect(
+                                .regular.tint(colorScheme == .dark
+                                    ? Color.black.opacity(0.05)
+                                    : Color.white.opacity(0.05)),
+                                in: shape
+                            )
+                    }
+                } else {
+                    shape
+                        .fill(.regularMaterial)
                 }
             } else {
-                shape
-                    .fill(.thinMaterial)
+                switch uiStyle {
+                case .clear, .liquid:
+                    shape
+                        .fill(.regularMaterial)
+                case .compact:
+                    shape
+                        .fill(Color.beansGlassFill.opacity(0.74))
+                case .nativeClean:
+                    shape
+                        .fill(Color.beansGlassFill.opacity(0.62))
+                }
             }
-        } else {
-            switch uiStyle {
-            case .clear, .liquid:
-                shape
-                    .fill(.thinMaterial)
-            case .compact:
-                shape
-                    .fill(Color.beansGlassFill.opacity(0.74))
-            case .nativeClean:
-                shape
-                    .fill(Color.beansGlassFill.opacity(0.62))
-            }
+            shape
+                .stroke(edgeHighlight, lineWidth: 1)
         }
-        // 银白玻璃细白描边（深色版为低透明度白边）
-        shape
-            .stroke(
-                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
-                lineWidth: 0.8
-            )
     }
 }
 
@@ -266,8 +283,13 @@ struct GlassCard<Content: View>: View {
     private var glassStroke: some View {
         RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous)
             .strokeBorder(
-                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
-                lineWidth: 0.8
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [.white.opacity(0.24), .white.opacity(0.06)]
+                        : [.white.opacity(0.80), .white.opacity(0.28)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                lineWidth: 1
             )
     }
 
@@ -277,14 +299,14 @@ struct GlassCard<Content: View>: View {
                 GlassEffectContainer {
                     content()
                         .padding(resolvedPadding)
-                        .glassEffect(.regular, in: .rect(cornerRadius: resolvedCornerRadius))
+                        .glassEffect(.regular.tint(colorScheme == .dark ? Color.black.opacity(0.05) : Color.white.opacity(0.05)), in: .rect(cornerRadius: resolvedCornerRadius))
                 }
                 .overlay { glassStroke }
                 .beansCardShadow(radius: 9, y: 3)
             } else {
                 content()
                     .padding(resolvedPadding)
-                    .background(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous).fill(.thinMaterial))
+                    .background(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous).fill(.regularMaterial))
                     .overlay { glassStroke }
                     .clipShape(RoundedRectangle(cornerRadius: resolvedCornerRadius, style: .continuous))
                     .beansCardShadow(radius: 9, y: 3)
@@ -565,7 +587,7 @@ struct CoverImage: View {
     }
 }
 
-// MARK: - 会员标识小标（SVIP 金色 / VIP 银蓝灰）
+// MARK: - 会员标识小标（SVIP 金色 / VIP 红色，与歌曲 VIP 徽标统一）
 
 struct VIPBadgeView: View {
     let text: String
@@ -576,7 +598,7 @@ struct VIPBadgeView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 5)
             .padding(.vertical, 1.5)
-            .background(Capsule().fill(text == "SVIP" ? Color(red: 0.85, green: 0.62, blue: 0.18) : Color(red: 0.380, green: 0.471, blue: 0.624)))
+            .background(Capsule().fill(text == "SVIP" ? Color(red: 0.85, green: 0.62, blue: 0.18) : Color(red: 0.93, green: 0.25, blue: 0.22)))
     }
 }
 

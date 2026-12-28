@@ -188,7 +188,7 @@ struct RootView: View {
                         }
                     },
                     onRemindLater: {
-                        UpdateChecker.suppress(version: info.version)
+                        UpdateChecker.suppress(info: info)
                         showUpdateAlert = false
                     },
                     onDismiss: {
@@ -222,7 +222,7 @@ struct RootView: View {
         showUpdateDownloadOverlay = true
         Task {
             do {
-                let url = try await ipaDownloader.download(assetURL: assetURL, version: info.version)
+                let url = try await ipaDownloader.download(assetURL: assetURL, version: info.displayVersion.replacingOccurrences(of: " ", with: "-"))
                 await MainActor.run {
                     showUpdateDownloadOverlay = false
                     updateShareFileURL = url
@@ -559,10 +559,18 @@ private struct KumoneGlassTabBar: View {
         .frame(height: contentHeight)
         .padding(innerInset)
         .background { Capsule().fill(.regularMaterial) }
-        .background { Capsule().fill(Color.beansCard.opacity(0.45)) }
+        .background { Capsule().fill(Color.beansCard.opacity(colorScheme == .dark ? 0.32 : 0.42)) }
         .overlay {
             Capsule()
-                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.8)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [.white.opacity(0.24), .white.opacity(0.06)]
+                            : [.white.opacity(0.80), .white.opacity(0.28)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         }
         .clipShape(Capsule())
         .shadow(color: colorScheme == .dark ? .black.opacity(0.26) : Color(red: 0.45, green: 0.55, blue: 0.72).opacity(0.22), radius: 12, y: 4)
@@ -675,7 +683,7 @@ private struct UpdatePromptOverlay: View {
                         Text("发现新版本")
                             .font(BeansFont.appFont(20, .bold))
                             .foregroundStyle(Color.beansLabel)
-                        Text("LeHe Music \(info.version)")
+                        Text("LeHe Music \(info.displayVersion)")
                             .font(BeansFont.appFont(13, .semibold))
                             .foregroundStyle(Color.beansAmber)
                     }

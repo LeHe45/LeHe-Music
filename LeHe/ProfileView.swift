@@ -92,8 +92,12 @@ struct ProfileView: View {
             Text(isEnglish ? "\(displayPlatformSummary) account and appearance settings" : "\(platformPrefs.summaryText) 账号与外观设置")
                     .font(BeansFont.appFont(13))
                     .foregroundStyle(Color.beansComment)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .minimumScaleFactor(0.8)
             }
-            Spacer()
+            .layoutPriority(1)
+            Spacer(minLength: 8)
             HStack(spacing: 10) {
                 if !homeHeaderHideSort {
                     GlassIconButton(systemName: "arrow.up.arrow.down", forceLiquid: isNativeClean) {
@@ -248,6 +252,8 @@ struct ProfileView: View {
                                 .font(BeansFont.appFont(20, .bold))
                                 .foregroundStyle(Color.beansLabel)
                                 .lineLimit(1)
+                                .truncationMode(.tail)
+                                .minimumScaleFactor(0.8)
                             if auth.isLoggedIn, let badge = auth.user?.vipBadge {
                                 VIPBadgeView(text: badge)
                             }
@@ -256,8 +262,11 @@ struct ProfileView: View {
                             .font(BeansFont.appFont(12, .regular, .monospaced))
                             .foregroundStyle(Color.beansComment)
                             .lineLimit(1)
+                            .truncationMode(.tail)
+                            .minimumScaleFactor(0.75)
                     }
-                    Spacer()
+                    .layoutPriority(1)
+                    Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color.beansComment.opacity(0.7))
@@ -1388,7 +1397,7 @@ struct SettingsView: View {
             case .update(let info):
                 Text("发现新版本 \(info.version)，是否前往 GitHub 下载更新？")
             case .upToDate:
-                Text("当前已是最新版本 \(UpdateChecker.currentVersion)")
+                Text("当前已是最新版本 \(UpdateChecker.currentVersion) (build \(UpdateChecker.currentBuild))")
             case .failed:
                 Text("检查失败，请检查网络后重试")
             }
@@ -2825,7 +2834,7 @@ struct SettingsView: View {
         showDownloadOverlay = true
         Task {
             do {
-                let url = try await ipaDownloader.download(assetURL: assetURL, version: info.version)
+                let url = try await ipaDownloader.download(assetURL: assetURL, version: info.displayVersion.replacingOccurrences(of: " ", with: "-"))
                 await MainActor.run {
                     showDownloadOverlay = false
                     updateShareFileURL = url

@@ -4852,7 +4852,7 @@ private struct PlayerSettingsLiquidGlass<S: Shape>: View {
             GlassEffectContainer {
                 shape
                     .fill(.clear)
-                    .glassEffect(.clear, in: shape)
+                    .glassEffect(.regular, in: shape)
             }
         } else {
             switch uiStyle {
