@@ -15,21 +15,41 @@ struct PlayerView: View {
     @State private var lyrics: [LyricLine] = []
     @State private var showLyrics = false
     @AppStorage("beans.player.lastLyricsPage") private var lastLyricsPage = false
-    @State private var showQueue = false
-    @State private var showSleepTimer = false
-    @State private var showAddToPlaylist = false
-    @State private var showComments = false
     @State private var showMoreActions = false
     @State private var showMoreSettingsHint = false
     @AppStorage("beans.playerMoreSettingsHintSeen") private var playerMoreSettingsHintSeen = false
     private let downloadFeatureUnlocked = true
     /// 下载完成后直接弹原生分享（用户自行选择保存或转发）
-    @State private var shareFile: ShareFileItem?
     @State private var sharedFileURL: URL?
-    @State private var showAddToLocalPlaylist = false
     @State private var showPlayerSettings = false
-    @State private var showArtistHome = false
     @State private var pickedArtistName = ""
+    /// 播放器内所有 sheet 共用一个入口：同一个 View 上叠多个 .sheet 时，
+    /// 后挂的会顶掉先挂的，出现点按后毫无反应（评论区打不开即此类）。
+    /// 这里与 confirmationDialog 一样用枚举状态驱动唯一 sheet。
+    private enum PlayerSheet: Identifiable {
+        case queue
+        case sleepTimer
+        case addToPlaylist
+        case comments
+        case addToLocalPlaylist
+        case artistHome
+        case album(Album)
+        case share(ShareFileItem)
+
+        var id: String {
+            switch self {
+            case .queue: return "queue"
+            case .sleepTimer: return "sleepTimer"
+            case .addToPlaylist: return "addToPlaylist"
+            case .comments: return "comments"
+            case .addToLocalPlaylist: return "addToLocalPlaylist"
+            case .artistHome: return "artistHome"
+            case .album(let album): return "album-\(album.id)-\(album.name)"
+            case .share(let item): return "share-\(item.id.uuidString)"
+            }
+        }
+    }
+    @State private var activePlayerSheet: PlayerSheet?
     /// 播放器内所有确认弹窗共用一个 confirmationDialog：
     /// 同一个 View 上挂多个 .confirmationDialog 时只有其中一个能弹出，
     /// 之前“下载”弹窗因此点按后毫无反应。这里用枚举状态驱动唯一弹窗。
@@ -50,8 +70,6 @@ struct PlayerView: View {
     /// 正在下载时顶部常驻进度提示（下载解析可能耗时数秒，短 toast 会消失造成“没反应”）
     @State private var isDownloading = false
     @State private var downloadingLabel = ""
-    /// 点歌名打开的专辑详情（播放器内用 sheet 弹出 AlbumDetailView）
-    @State private var albumForDetail: Album?
     @State private var vinylFocusedLyricIndex: Int?
     @State private var vinylLyricsViewportHeight: CGFloat = 0
     @State private var vinylIsDraggingLyrics = false
@@ -227,7 +245,7 @@ struct PlayerView: View {
             ToastCenter.shared.show(removed > 0 ? "已取消收藏" : "歌曲不在本地歌单中")
             BeansHaptics.success()
         } else if localLibrary.playlists.count > 1 {
-            showAddToLocalPlaylist = true
+            activePlayerSheet = .addToLocalPlaylist
         } else {
             ToastCenter.shared.show(localLibrary.addToDefaultFavorites(song))
             BeansHaptics.success()
@@ -413,16 +431,16 @@ struct PlayerView: View {
                             toggleLocalFavorite(song)
                         },
                         onQueue: {
-                            showQueue = true
+                            activePlayerSheet = .queue
                         },
                         onComments: {
-                            if song != nil { showComments = true }
+                            openComments()
                         },
                         onSleepTimer: {
-                            showSleepTimer = true
+                            activePlayerSheet = .sleepTimer
                         },
                         onAddToLocalPlaylist: {
-                            showAddToLocalPlaylist = true
+                            activePlayerSheet = .addToLocalPlaylist
                         },
                         onDownload: {
                             activePlayerDialog = .download
@@ -622,23 +640,6 @@ struct PlayerView: View {
         .onChange(of: layoutPartRaw) { rawValue in
             layoutPart = PlayerLayoutPart(rawValue: rawValue) ?? .progress
         }
-        .sheet(isPresented: $showQueue) {
-            QueueView()
-                .environmentObject(player)
-                .environmentObject(theme)
-        }
-        .sheet(isPresented: $showSleepTimer) { SleepTimerSheet().environmentObject(player) }
-        .sheet(isPresented: $showAddToPlaylist) {
-            if let song {
-                AddToPlaylistSheet(song: song)
-                    .environmentObject(auth)
-            }
-        }
-        .sheet(isPresented: $showComments) {
-            if let song {
-                CommentsSheet(song: song)
-            }
-        }
         .overlay {
             if showPlayerSettings {
                 PlayerSettingsSheet(onDismiss: closePlayerSettings)
@@ -655,24 +656,52 @@ struct PlayerView: View {
                     .zIndex(100)
             }
         }
-        .sheet(item: $shareFile, onDismiss: cleanupSharedFile) { item in
-            ShareSheet(items: [item.url])
-        }
-        .sheet(isPresented: $showAddToLocalPlaylist) {
-            if let song {
-                AddToLocalPlaylistSheet(song: song)
-            }
-        }
-        .sheet(isPresented: $showArtistHome) {
-            if !pickedArtistName.isEmpty {
-                ArtistHomeSheet(artistName: pickedArtistName, artistSource: song?.source ?? .netease)
+        .sheet(item: $activePlayerSheet, onDismiss: cleanupSharedFile) { sheet in
+            switch sheet {
+            case .queue:
+                QueueView()
                     .environmentObject(player)
+                    .environmentObject(theme)
+            case .sleepTimer:
+                SleepTimerSheet()
+                    .environmentObject(player)
+            case .addToPlaylist:
+                if let song {
+                    AddToPlaylistSheet(song: song)
+                        .environmentObject(auth)
+                        .environmentObject(theme)
+                } else {
+                    EmptyStateView(icon: "music.note", text: "暂无播放歌曲")
+                }
+            case .comments:
+                if let song {
+                    CommentsSheet(song: song)
+                        .environmentObject(theme)
+                } else {
+                    EmptyStateView(icon: "text.bubble", text: "暂无播放歌曲，无法打开评论")
+                }
+            case .addToLocalPlaylist:
+                if let song {
+                    AddToLocalPlaylistSheet(song: song)
+                        .environmentObject(theme)
+                } else {
+                    EmptyStateView(icon: "music.note", text: "暂无播放歌曲")
+                }
+            case .artistHome:
+                if !pickedArtistName.isEmpty {
+                    ArtistHomeSheet(artistName: pickedArtistName, artistSource: song?.source ?? .netease)
+                        .environmentObject(player)
+                        .environmentObject(theme)
+                } else {
+                    EmptyStateView(icon: "person", text: "暂无歌手信息")
+                }
+            case .album(let album):
+                AlbumDetailView(album: album)
+                    .environmentObject(player)
+                    .environmentObject(theme)
+            case .share(let item):
+                ShareSheet(items: [item.url])
             }
-        }
-        .sheet(item: $albumForDetail) { album in
-            AlbumDetailView(album: album)
-                .environmentObject(player)
-                .environmentObject(theme)
         }
         .confirmationDialog(
             playerDialogTitle,
@@ -688,7 +717,7 @@ struct PlayerView: View {
                     Button(name) {
                         pickedArtistName = name
                         BeansHaptics.tap()
-                        showArtistHome = true
+                        presentSheetAfterDialog(.artistHome)
                     }
                 }
                 Button("取消", role: .cancel) {}
@@ -701,14 +730,17 @@ struct PlayerView: View {
                 Button("取消", role: .cancel) {}
             case .moreActions:
                 Button("定时关闭") {
-                    showSleepTimer = true
+                    presentSheetAfterDialog(.sleepTimer)
                 }
                 Button("添加到本地歌单") {
-                    showAddToLocalPlaylist = true
+                    presentSheetAfterDialog(.addToLocalPlaylist)
                 }
                 if downloadFeatureUnlocked {
                     Button("下载歌曲") {
-                        activePlayerDialog = .download
+                        // 弹窗切换弹窗同样要等收起动画，否则新弹窗会被吞掉
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            activePlayerDialog = .download
+                        }
                     }
                 }
                 Button("播放器设置") {
@@ -921,11 +953,11 @@ struct PlayerView: View {
 
             moreActionRow("定时关闭", systemName: player.sleepTimerRemaining > 0 ? "moon.zzz.fill" : "moon.zzz") {
                 showMoreActions = false
-                showSleepTimer = true
+                activePlayerSheet = .sleepTimer
             }
             moreActionRow("添加到本地歌单", systemName: "text.badge.plus") {
                 showMoreActions = false
-                showAddToLocalPlaylist = true
+                activePlayerSheet = .addToLocalPlaylist
             }
             if downloadFeatureUnlocked {
                 moreActionRow("下载歌曲", systemName: "arrow.down.circle") {
@@ -1109,8 +1141,8 @@ struct PlayerView: View {
             .buttonStyle(.plain)
 
             Menu {
-                Button("定时关闭") { showSleepTimer = true }
-                Button("添加到本地歌单") { showAddToLocalPlaylist = true }
+                Button("定时关闭") { activePlayerSheet = .sleepTimer }
+                Button("添加到本地歌单") { activePlayerSheet = .addToLocalPlaylist }
                 if downloadFeatureUnlocked {
                     Button("下载歌曲") { activePlayerDialog = .download }
                 }
@@ -1304,8 +1336,8 @@ struct PlayerView: View {
             .buttonStyle(.plain)
 
             Menu {
-                Button("定时关闭") { showSleepTimer = true }
-                Button("添加到本地歌单") { showAddToLocalPlaylist = true }
+                Button("定时关闭") { activePlayerSheet = .sleepTimer }
+                Button("添加到本地歌单") { activePlayerSheet = .addToLocalPlaylist }
                 if downloadFeatureUnlocked {
                     Button("下载歌曲") { activePlayerDialog = .download }
                 }
@@ -1733,7 +1765,7 @@ struct PlayerView: View {
                         }
                     }
                     controlPanelAction(icon: "text.bubble", title: "评论") {
-                        showComments = true
+                        openComments()
                     }
                     if downloadFeatureUnlocked {
                         controlPanelAction(icon: "arrow.down.circle", title: "下载") {
@@ -2145,7 +2177,7 @@ struct PlayerView: View {
                     player.next()
                 }
                 vinylSideControl(icon: "list.bullet") {
-                    showQueue = true
+                    activePlayerSheet = .queue
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -2216,7 +2248,7 @@ struct PlayerView: View {
                         .onEnded { value in
                             if value.translation.height < -50, song != nil {
                                 BeansHaptics.medium()
-                                showComments = true
+                                openComments()
                             }
                         })
             )
@@ -2451,7 +2483,7 @@ struct PlayerView: View {
     private var queueButton: some View {
         Button {
             BeansHaptics.tap()
-            showQueue = true
+            activePlayerSheet = .queue
         } label: {
             Image(systemName: "list.bullet")
                 .font(.system(size: playerButtonStyle == .appleMusic ? 17 : 12, weight: .semibold))
@@ -2895,7 +2927,10 @@ struct PlayerView: View {
     // MARK: - 下载
 
     private func downloadCurrent(_ quality: DownloadQuality) async {
-        guard let song else { return }
+        guard let song else {
+            ToastCenter.shared.show("暂无播放歌曲，无法下载")
+            return
+        }
         UserDefaults.standard.set(quality.rawValue, forKey: ThirdPartyAudioQuality.downloadStorageKey)
         BeansHaptics.medium()
         downloadingLabel = "\(song.name)（\(quality.displayName)）"
@@ -2915,7 +2950,7 @@ struct PlayerView: View {
                 level: .info
             )
             sharedFileURL = downloadResult.url
-            shareFile = ShareFileItem(url: downloadResult.url)
+            activePlayerSheet = .share(ShareFileItem(url: downloadResult.url))
         case .failure(let error):
             BeansLogger.shared.log("下载失败：\(song.name) - \(error.localizedDescription)", level: .error)
             ToastCenter.shared.show("下载失败：\(error.localizedDescription)", duration: 3)
@@ -2928,7 +2963,7 @@ struct PlayerView: View {
             try? FileManager.default.removeItem(at: url)
         }
         sharedFileURL = nil
-        shareFile = nil
+        activePlayerSheet = nil
     }
 
     // MARK: - 动作
@@ -2948,31 +2983,54 @@ struct PlayerView: View {
         artistNames.first ?? ""
     }
 
+    /// 打开评论区：无歌曲时给明确提示，绝不静默无反应
+    private func openComments() {
+        guard song != nil else {
+            ToastCenter.shared.show("暂无播放歌曲，无法打开评论")
+            return
+        }
+        activePlayerSheet = .comments
+    }
+
+    /// 从 confirmationDialog 里打开 sheet：等弹窗收起动画结束再呈现，
+    /// 否则系统会吞掉这次呈现，表现为点按后毫无反应
+    private func presentSheetAfterDialog(_ sheet: PlayerSheet) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            activePlayerSheet = sheet
+        }
+    }
+
     private func openArtistHome() {
-        guard !primaryArtistName.isEmpty else { return }
+        guard !primaryArtistName.isEmpty else {
+            ToastCenter.shared.show("暂无歌手信息")
+            return
+        }
         BeansHaptics.tap()
         if artistNames.count > 1 {
             activePlayerDialog = .artistPicker
         } else {
             pickedArtistName = primaryArtistName
-            showArtistHome = true
+            activePlayerSheet = .artistHome
         }
     }
 
     /// 点歌名打开专辑详情（封面点击仍切换歌词视图，不改动）。
     /// 酷狗歌曲自带专辑 id；网易/QQ 歌曲只有专辑名，AlbumDetailView 会按“歌手 专辑名”搜索兜底。
     private func openAlbumDetail() {
-        guard let song, !song.album.isEmpty else { return }
+        guard let song, !song.album.isEmpty else {
+            ToastCenter.shared.show("暂无专辑信息")
+            return
+        }
         BeansHaptics.tap()
         let albumID = (song.source == .kugou ? song.kugouAlbumId : nil) ?? ""
-        albumForDetail = Album(
+        activePlayerSheet = .album(Album(
             id: albumID,
             name: song.album,
             artistName: song.artists,
             coverURL: song.coverURL,
             source: song.source,
             trackCount: nil
-        )
+        ))
     }
 
     private func toggleLyrics() {

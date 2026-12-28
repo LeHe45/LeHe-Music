@@ -63,6 +63,9 @@ struct CommentsSheet: View {
                         } else {
                             neteaseCommentList(page)
                         }
+                    } else {
+                        // 兜底：加载结束却没拿到数据时显示空态，绝不白屏
+                        EmptyStateView(icon: "bubble.left", text: "暂无评论")
                     }
                 }
                 .navigationTitle("评论")

@@ -178,7 +178,7 @@ struct ReferencePlaybackView: View {
             .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.title)))
 
             MiniLyricsPreview(lines: previewLyrics, primary: primaryColor, secondary: secondaryColor) {
-                guard !lyrics.isEmpty else { return }
+                // 无歌词也进歌词页显示「暂无歌词」，点按必须有反馈，不能静默无反应
                 BeansHaptics.tap()
                 showLyrics = true
             }
@@ -389,14 +389,15 @@ struct ReferencePlaybackView: View {
             }
 
             HStack(spacing: 48) {
-                referenceActionButton(icon: "quote.bubble", active: showLyrics) {
-                    guard !lyrics.isEmpty else { return }
-                    showLyrics.toggle()
+                // 左下角气泡是评论区入口：点按直接打开评论（上滑手势保留为快捷方式）。
+                // 歌词切换走点封面 / 点歌词预览，不再占用这个按钮，避免点了没反应。
+                referenceActionButton(icon: "text.bubble", accessibilityLabel: "评论") {
+                    onComments()
                 }
-                referenceActionButton(icon: player.playMode.icon, active: player.playMode == .shuffle) {
+                referenceActionButton(icon: player.playMode.icon, active: player.playMode == .shuffle, accessibilityLabel: "播放模式") {
                     player.togglePlayMode()
                 }
-                referenceActionButton(icon: "list.bullet") {
+                referenceActionButton(icon: "list.bullet", accessibilityLabel: "播放队列") {
                     onQueue()
                 }
             }
@@ -406,10 +407,11 @@ struct ReferencePlaybackView: View {
         .padding(.horizontal, 24)
         .padding(.top, 10)
         .padding(.bottom, max(14, bottomInset + 4))
-        .gesture(commentsGesture)
+        // simultaneousGesture：上滑呼出评论不抢底部按钮的点按
+        .simultaneousGesture(commentsGesture)
     }
 
-    private func referenceActionButton(icon: String, active: Bool = false, tint: Color = .white, action: @escaping () -> Void) -> some View {
+    private func referenceActionButton(icon: String, active: Bool = false, tint: Color = .white, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button {
             BeansHaptics.tap()
             action()
@@ -422,6 +424,7 @@ struct ReferencePlaybackView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private func compactActionButton(icon: String, active: Bool = false, action: @escaping () -> Void) -> some View {

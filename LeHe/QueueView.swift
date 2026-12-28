@@ -64,6 +64,7 @@ struct QueueView: View {
             if !pickedArtistName.isEmpty {
                 ArtistHomeSheet(artistName: pickedArtistName, artistSource: artistHomeSource)
                     .environmentObject(player)
+                    .environmentObject(theme)
             }
         }
         .confirmationDialog("选择歌手", isPresented: $showArtistPicker, titleVisibility: .visible) {
@@ -71,7 +72,10 @@ struct QueueView: View {
                 Button(name) {
                     pickedArtistName = name
                     BeansHaptics.tap()
-                    showArtistHome = true
+                    // 等选择弹窗收起再打开歌手主页，否则呈现会被系统吞掉
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        showArtistHome = true
+                    }
                 }
             }
             Button("取消", role: .cancel) {}
